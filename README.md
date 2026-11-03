@@ -1,0 +1,61 @@
+# Agent Office
+
+Claude Code 가 일하는 동안 PM 과 개발자 캐릭터가 사무실에서 움직이는 화면이다. 위에서 내려다보는 도트 사무실이고, 캐릭터는 훅 이벤트로만 움직인다. 모델이 화면을 위해 토큰을 쓰는 일은 없다.
+
+## 구조
+
+```
+Claude Code 훅 ──▶ ~/.claude/office/events.jsonl ──▶ node 서버(SSE) ──▶ 브라우저 캔버스
+```
+
+- `hooks/office_event.py`: 훅 입력을 한 줄 JSON 으로 바꿔 로그에 붙인다. 실패해도 세션을 막지 않는다.
+- `server/index.js`: 로그를 tail 해서 `/events` 로 흘리고 `web/` 을 서빙한다. 외부 의존성이 없다.
+- `web/js/director.js`: 설정의 규칙으로 이벤트를 캐릭터 상태로 바꾼다. 브라우저와 테스트가 같이 쓴다.
+- `web/js/sprites.js`: 캐릭터와 타일을 코드로 찍는다. 이미지 파일이 없다.
+- `web/js/rooms.js`: 세션마다 방 하나. 세션이 끝나거나 오래 조용하면 방을 닫는다.
+- `office.config.json`: 캐릭터 이름, 색, 자리와 이벤트별 반응 규칙.
+- `bin/swe-run`: PM 이 어려운 작업을 Codex 에게 넘길 때 쓰는 래퍼. 스펙 파일 경로를 받아 보고 파일 경로만 돌려준다.
+
+## 실행
+
+```sh
+npm start            # http://localhost:8765
+open http://localhost:8765/?demo=1   # 훅 없이 시나리오 재생
+open http://localhost:8765/?demo=2   # 방 두 개
+```
+
+Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방 이름은 세션의 작업 디렉터리 이름이다.
+
+훅은 `~/.claude/settings.json` 에 `hooks/office_event.py` 를 SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, SubagentStop, Stop, Notification 여덟 이벤트에 등록한다.
+
+## 캐릭터와 규칙 바꾸기
+
+`office.config.json` 만 고치고 페이지를 새로고침한다.
+
+- `characters`: 이름, 옷 색, 머리 색, 책상 타일 좌표. 캐릭터는 책상 위 칸에 앉고 방문자는 그 오른쪽 두 칸에 선다.
+- `rules`: 위에서부터 조건이 모두 맞는 첫 규칙만 적용된다. `walk` 는 그 사람이 있는 곳으로 걸어가고, `then` 은 도착 뒤 상태, `back` 은 보고 뒤 자기 자리로 돌아온다.
+- `display`: 유휴 전환 시간, 보드와 이벤트 줄 수, 프레임 수, 방 상한과 방을 닫는 시간.
+
+## PM 운영
+
+Claude Code 의 `pm-office` 스킬이 이 화면과 짝이다. 메인 세션은 PM 으로서 `.pm/spec-NNN.md` 를 쓰고, 일상 구현은 Sonnet 서브에이전트에게, 원인 분석과 어려운 작업은 아래 래퍼로 Codex 에게 맡긴다.
+
+```sh
+bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> [--effort high]
+bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> --resume --message "<피드백>"
+```
+
+래퍼는 `~/.codex/swe.config.toml` 프로필(`codex/swe.config.toml` 사본)을 얹어 돌린다. 스킬 카탈로그를 빼고, 추론 요약과 장황한 출력을 끄고, 도구 출력 상한을 둔다. 기본 설정보다 고정 프롬프트가 15% 작다.
+
+보고는 바뀐 파일, 테스트 결과, 막힌 점 세 항목으로 고정된다. Codex 의 도구 호출은 시니어 캐릭터의 동작이 되고, 세션 id 는 `.pm/sessions/` 에 남아 이어서 지시할 수 있다.
+
+## 화면 비용
+
+캔버스 352x256 을 정수 배로 키우고, 배경은 한 번만 그려 매 프레임 복사한다. 프레임은 30 으로 제한하고 탭이 숨겨지면 멈춘다. 캐릭터당 16 장의 16x20 프레임이 전부다.
+
+## 검증
+
+```sh
+npm test               # 규칙 해석 테스트
+./scripts/capture.sh   # 데모 화면을 .evidence/ 에 캡처
+```
