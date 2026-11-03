@@ -6,18 +6,23 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --bg:#1b1d22; --panel:#23262d; --ink:#e8e6df; --mute:#9a9a92; --line:#33363e; --ok:#6cc48f; --warn:#e3b341; --pm:#5aa9e6; --swe:#f28c6b; --senior:#b18cff; --ceo:#e8d26a; }
+  :root { --bg:#20242b; --panel:#272b33; --ink:#eae6dc; --mute:#9a9c96; --line:#363a44; --ok:#7ccf93; --warn:#e6b64a; }
   * { box-sizing:border-box }
-  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Pretendard",sans-serif; display:grid; grid-template-columns:1fr 320px; height:100vh }
-  #stage { position:relative; min-width:0 }
-  canvas { display:block }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Pretendard",sans-serif; display:grid; grid-template-columns:1fr 300px; height:100vh }
+  #stage { position:relative; min-width:0; display:flex; align-items:center; justify-content:center; overflow:hidden }
+  #view { position:relative }
+  #map { image-rendering:pixelated; image-rendering:crisp-edges; display:block }
+  #overlay { position:absolute; inset:0; pointer-events:none }
+  .name { position:absolute; transform:translate(-50%,0); font-size:11px; font-weight:700; letter-spacing:.02em; text-shadow:0 1px 0 #000, 0 0 3px #000; white-space:nowrap }
+  .bubble { position:absolute; transform:translate(-50%,-100%); background:#fffdf5; color:#2a2420; border:2px solid #4a3f3a; border-radius:6px; padding:2px 7px; font-size:12px; font-weight:600; white-space:nowrap; box-shadow:2px 2px 0 #4a3f3a }
+  .bubble::after { content:""; position:absolute; left:50%; bottom:-7px; width:6px; height:6px; background:#fffdf5; border-right:2px solid #4a3f3a; border-bottom:2px solid #4a3f3a; transform:translateX(-50%) rotate(45deg) }
   #hud { position:absolute; left:16px; top:14px; display:flex; gap:8px; align-items:center; font-size:12px; color:var(--mute) }
   #hud .dot { width:8px; height:8px; border-radius:50%; background:var(--warn) }
   #hud.live .dot { background:var(--ok) }
   aside { background:var(--panel); border-left:1px solid var(--line); padding:16px; overflow:auto }
   h2 { font-size:12px; letter-spacing:.08em; color:var(--mute); margin:0 0 8px; text-transform:uppercase }
   .task { padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; display:flex; gap:8px; align-items:baseline }
-  .task b { font-weight:600; font-size:11px; padding:1px 6px; border-radius:4px; background:#2f3340; color:var(--mute); white-space:nowrap }
+  .task b { font-weight:600; font-size:11px; padding:1px 6px; border-radius:4px; background:#343946; color:var(--mute); white-space:nowrap }
   .task b.wait { background:#4a3f1c; color:var(--warn) }
   .task span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .ev { font-size:12px; color:var(--mute); padding:3px 0; border-bottom:1px dashed var(--line); display:flex; gap:8px }
@@ -27,16 +32,16 @@
   .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; background:var(--c) }
   @media (max-width:800px) { body { grid-template-columns:1fr; grid-template-rows:60vh 1fr } aside { border-left:0; border-top:1px solid var(--line) } }
 </style>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
 <body>
-<div id="stage"><div id="hud"><span class="dot"></span><span id="hudtext">이벤트 연결 중</span></div></div>
+<div id="stage">
+  <div id="view"><canvas id="map"></canvas><div id="overlay"></div></div>
+  <div id="hud"><span class="dot"></span><span id="hudtext">이벤트 연결 중</span></div>
+</div>
 <aside>
   <h2>업무 보드</h2>
   <div id="tasks"><div class="ev">아직 접수된 업무가 없습니다.</div></div>
-  <div class="legend">
-    <span style="--c:var(--ceo)">대표</span><span style="--c:var(--pm)">PM</span><span style="--c:var(--swe)">SWE</span><span style="--c:var(--senior)">시니어</span>
-  </div>
+  <div class="legend" id="legend"></div>
   <h2>이벤트</h2>
   <div id="events"></div>
 </aside>
