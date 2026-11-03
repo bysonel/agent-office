@@ -23,7 +23,7 @@ export function dispatch(rooms, ev, now = Date.now()) {
   if (!session && rooms.list.length) session = rooms.list.reduce((a, b) => (a.lastAt >= b.lastAt ? a : b)).id;
   const r = roomFor(rooms, session, now);
   r.lastAt = now;
-  if (ev.event === 'SessionStart' && ev.cwd) r.label = ev.cwd.split('/').filter(Boolean).pop() || r.label;
+  if (ev.cwd) r.label = ev.cwd.split('/').filter(Boolean).pop() || r.label;
   if (ev.event === 'SessionEnd') { rooms.list.splice(rooms.list.indexOf(r), 1); return null; }
   apply(r.state, ev);
   return r;

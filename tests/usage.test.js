@@ -32,7 +32,7 @@ test('작은 jsonl 에서 현재 컨텍스트와 누적값을 계산한다', () 
   assert.equal(u.context, 4 + 200 + 0); // 마지막 줄 기준
   assert.equal(u.outputTotal, 20 + 30);
   assert.equal(u.inputFreshTotal, (10 + 5) + (4 + 0));
-  assert.equal(u.contextLimit, 200000);
+  assert.equal(u.contextLimit, 1000000);
   assert.equal(u.model, 'claude-sonnet-5');
 
   fs.rmSync(projectsDir, { recursive: true, force: true });

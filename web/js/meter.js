@@ -27,7 +27,7 @@ function bars(ratio) {
 
 function render(node, usage, room) {
   if (!usage) { node.textContent = ''; node.style.display = 'none'; return; }
-  node.style.display = '';
+  node.style.display = 'block';
   const ratio = usage.context / usage.contextLimit;
   node.classList.toggle('warn', ratio >= 0.6 && ratio < 0.8);
   node.classList.toggle('danger', ratio >= 0.8);

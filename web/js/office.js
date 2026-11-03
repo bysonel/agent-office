@@ -213,7 +213,7 @@ function drawRoom(v, now) {
     const s = st.chars[c.id];
     const px = (v.origin.x + c.pos.x + 0.5) * TILE * scale, py = (v.origin.y + c.pos.y) * TILE * scale;
     c.name.style.transform = `translate(${px}px, ${py - 17 * scale}px) translateX(-50%)`;
-    if (s.bubble) { c.bubble.style.display = ''; c.bubble.textContent = s.bubble; c.bubble.style.transform = `translate(${px}px, ${py - 18 * scale}px) translate(-50%, -100%)`; }
+    if (s.bubble) { c.bubble.style.display = ''; c.bubble.textContent = s.bubble.length > 28 ? s.bubble.slice(0, 27) + '…' : s.bubble; c.bubble.style.transform = `translate(${px}px, ${py - 18 * scale}px) translate(-50%, -100%)`; }
     else c.bubble.style.display = 'none';
   }
   v.title.textContent = v.room.label; v.title.style.display = views.length > 1 ? '' : 'none';

@@ -7,7 +7,7 @@ import os from 'node:os';
 
 const PROJECTS_DIR = path.join(os.homedir(), '.claude', 'projects');
 const TAIL_BYTES = 256 * 1024;
-const CONTEXT_LIMIT = 200000;
+const CONTEXT_LIMIT = Number(process.env.OFFICE_CONTEXT_LIMIT || 1000000); // Claude Code 세션 창. 200k 모델이면 환경변수로 낮춘다
 
 // 세션(파일 경로)별 누적 캐시: offset, 누적 출력, 누적 새 입력, 이어 읽다 남은 줄 조각
 const cumulative = new Map();

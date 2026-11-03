@@ -8,7 +8,7 @@
 - 세션(thread) id 는 .pm/sessions/<스펙이름>.json 에 남겨 --resume 으로 이어간다.
 - stdout 에는 보고 파일 경로 한 줄만 찍는다. PM 은 그 파일만 읽는다.
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, json, os, re, subprocess, sys, time
 
 LOG = os.path.expanduser(os.environ.get("OFFICE_EVENTS", "~/.claude/office/events.jsonl"))
 SCHEMA = {
@@ -96,6 +96,7 @@ def run_codex(a):
             with open(sess_file, "w") as f: json.dump({"thread_id": thread_id, "spec": spec, "started": time.time()}, f)
         elif t == "item.started" and item.get("type") in ("command_execution", "file_change"):
             detail = item.get("command") or ", ".join(rel(c.get("path", ""), cwd) for c in item.get("changes", []))
+            detail = re.sub(r"^/bin/\w+ -lc '?", "", str(detail)).rstrip("'")
             emit({**base, "ts": round(time.time(), 3), "event": "CodexTool", "tool": item.get("type"), "detail": " ".join(str(detail).split())[:120]})
         elif t == "item.completed" and item.get("type") == "file_change":
             emit({**base, "ts": round(time.time(), 3), "event": "CodexTool", "tool": "file_change", "detail": ", ".join(rel(c.get("path", ""), cwd) for c in item.get("changes", []))[:120]})
