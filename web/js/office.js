@@ -136,6 +136,7 @@ setInterval(() => { const before = rooms.list.length; sweep(rooms); if (rooms.li
 
 // 이벤트 소스: SSE 또는 ?demo=1 시나리오(?demo=2 는 방 두 개)
 const params = new URLSearchParams(location.search);
+if (params.has('app')) document.body.classList.add('app');
 if (params.has('demo')) {
   const S = params.get('demo') === '2' ? ['demo-a', 'demo-b'] : ['demo-a'];
   const script = [
