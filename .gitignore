@@ -3,3 +3,6 @@ node_modules/
 runtime/
 .playwright-mcp/
 runtime.log
+.pm/sessions/
+.pm/report-*.md
+__pycache__/

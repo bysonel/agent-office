@@ -17,6 +17,10 @@
   .bubble { position:absolute; transform:translate(-50%,-100%); background:#fffdf5; color:#2a2420; border:2px solid #4a3f3a; border-radius:6px; padding:2px 7px; font-size:12px; font-weight:600; white-space:nowrap; box-shadow:2px 2px 0 #4a3f3a }
   .bubble::after { content:""; position:absolute; left:50%; bottom:-7px; width:6px; height:6px; background:#fffdf5; border-right:2px solid #4a3f3a; border-bottom:2px solid #4a3f3a; transform:translateX(-50%) rotate(45deg) }
   .room-title { position:absolute; font-size:11px; font-weight:700; color:#fffdf5; background:rgba(58,47,46,.85); padding:1px 7px; border-radius:4px; white-space:nowrap }
+  .room-meter { position:absolute; font-size:10px; color:var(--mute); background:rgba(32,36,43,.78); padding:1px 7px; border-radius:4px; white-space:nowrap; display:none }
+  .room-meter.warn { color:var(--warn) }
+  .room-meter.danger { color:#e8745a }
+  .room-meter .meter-clear { margin-left:4px; font-weight:700; color:#fffdf5; background:#8a3a2e; padding:0 5px; border-radius:3px }
   .task small { font-size:10px; color:var(--mute); white-space:nowrap }
   #hud { position:absolute; left:16px; top:14px; display:flex; gap:8px; align-items:center; font-size:12px; color:var(--mute) }
   #hud .dot { width:8px; height:8px; border-radius:50%; background:var(--warn) }
@@ -32,6 +36,16 @@
   .ev em { font-style:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .legend { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0 18px; font-size:12px }
   .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; background:var(--c) }
+  #approvals { margin-bottom:18px }
+  .approval-card { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; overflow-wrap:anywhere }
+  .approval-card strong { display:block; margin-bottom:6px }
+  .approval-card a { color:#8dbdf2; margin-right:8px }
+  .approval-card p { font-size:12px; margin:6px 0; white-space:pre-wrap }
+  .approval-card button { cursor:pointer; margin:4px 6px 0 0; padding:4px 12px; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink) }
+  .approval-card button:disabled { opacity:.45; cursor:default }
+  .gate { display:inline-block; font-size:11px; border-radius:4px; padding:1px 6px; background:#454851; color:#ccc }
+  .gate.passed { background:#294b35; color:var(--ok) }
+  .gate.failed { background:#542e2e; color:#ff9595 }
   @media (max-width:800px) { body { grid-template-columns:1fr; grid-template-rows:60vh 1fr } aside { border-left:0; border-top:1px solid var(--line) } }
 </style>
 </head>
@@ -41,6 +55,7 @@
   <div id="hud"><span class="dot"></span><span id="hudtext">이벤트 연결 중</span></div>
 </div>
 <aside>
+  <h2>결재함</h2><div id="approvals"></div>
   <h2>업무 보드</h2>
   <div id="tasks"><div class="ev">아직 접수된 업무가 없습니다.</div></div>
   <div class="legend" id="legend"></div>
@@ -48,5 +63,6 @@
   <div id="events"></div>
 </aside>
 <script type="module" src="./js/office.js"></script>
+<script type="module" src="./js/approvals.js"></script>
 </body>
 </html>

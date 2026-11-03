@@ -41,10 +41,13 @@ def main():
                 ev["engine"] = "codex"
         else:
             ev["detail"] = head(ti.get("description") or ti.get("prompt") or "")
-    if ev["event"] in ("SessionStart", "SessionEnd") and d.get("cwd"):
+    if d.get("cwd") and ev["event"] in ("SessionStart", "SessionEnd", "UserPromptSubmit"):
         ev["cwd"] = d["cwd"]
     if ev["event"] == "UserPromptSubmit":
-        ev["detail"] = head(d.get("prompt"))
+        prompt = str(d.get("prompt") or "")
+        if prompt.lstrip().startswith("<"):  # 시스템 알림(task-notification 등)은 업무가 아니다
+            return
+        ev["detail"] = head(prompt)
     if ev["event"] == "Notification":
         ev["detail"] = head(d.get("message"))
         ev["kind"] = d.get("notification_type")
