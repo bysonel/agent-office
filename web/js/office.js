@@ -1,6 +1,7 @@
 import { arrived } from './director.js';
 import { createRooms, dispatch, sweep } from './rooms.js';
 import { bakeCharacter, bakeTiles, THEMES } from './sprites.js';
+import { updateMeters } from './meter.js';
 
 const config = await (await fetch('./config.json', { cache: 'no-cache' })).json();
 const D = { idleAfterSec: 90, maxEvents: 10, fps: 30, theme: 'day', maxRooms: 4, roomQuietMin: 30, ...(config.display || {}) };
@@ -44,6 +45,9 @@ const bg = document.createElement('canvas'); bg.width = COLS * TILE; bg.height =
     if (ch === 'P') c.drawImage(tiles.plant, x * TILE, y * TILE);
   }));
   c.drawImage(tiles.projector, 10 * TILE, 1 * TILE);
+  c.drawImage(tiles.clock, 13 * TILE, 1 * TILE);
+  c.drawImage(tiles.shelfTop, 20 * TILE, 2 * TILE); c.drawImage(tiles.shelfBottom, 20 * TILE, 3 * TILE);
+  c.drawImage(tiles.cooler, 12 * TILE, 14 * TILE);
   c.fillStyle = theme.tableEdge; c.fillRect(8 * TILE + 1, 11 * TILE + 2, 46, 30);
   c.fillStyle = theme.table; c.fillRect(8 * TILE + 2, 11 * TILE + 3, 44, 28);
   c.fillStyle = theme.tableHi; c.fillRect(8 * TILE + 2, 11 * TILE + 3, 44, 3);
@@ -96,7 +100,9 @@ function layout() {
   ctx.imageSmoothingEnabled = false;
   views.forEach((v, i) => { v.origin = { x: (i % cols) * (COLS + GAP), y: Math.floor(i / cols) * (ROWS + GAP) }; });
   resize();
+  updateMeters(views, scale);
 }
+setInterval(() => updateMeters(views, scale), 15000);
 function resize() {
   const stage = document.getElementById('stage');
   const fit = Math.min(stage.clientWidth / canvas.width, stage.clientHeight / canvas.height);
@@ -207,7 +213,7 @@ function drawRoom(v, now) {
     const s = st.chars[c.id];
     const px = (v.origin.x + c.pos.x + 0.5) * TILE * scale, py = (v.origin.y + c.pos.y) * TILE * scale;
     c.name.style.transform = `translate(${px}px, ${py - 17 * scale}px) translateX(-50%)`;
-    if (s.bubble) { c.bubble.style.display = ''; c.bubble.textContent = s.bubble; c.bubble.style.transform = `translate(${px}px, ${py - 18 * scale}px) translate(-50%, -100%)`; }
+    if (s.bubble) { c.bubble.style.display = ''; c.bubble.textContent = s.bubble.length > 28 ? s.bubble.slice(0, 27) + '…' : s.bubble; c.bubble.style.transform = `translate(${px}px, ${py - 18 * scale}px) translate(-50%, -100%)`; }
     else c.bubble.style.display = 'none';
   }
   v.title.textContent = v.room.label; v.title.style.display = views.length > 1 ? '' : 'none';

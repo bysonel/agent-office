@@ -14,6 +14,8 @@ Claude Code 훅 ──▶ ~/.claude/office/events.jsonl ──▶ node 서버(SS
 - `web/js/sprites.js`: 캐릭터와 타일을 코드로 찍는다. 이미지 파일이 없다.
 - `web/js/rooms.js`: 세션마다 방 하나. 세션이 끝나거나 오래 조용하면 방을 닫는다.
 - `office.config.json`: 캐릭터 이름, 색, 자리와 이벤트별 반응 규칙.
+- `server/usage.js`, `web/js/meter.js`: 세션 기록 파일(`~/.claude/projects/*/<세션>.jsonl`)의 usage 로 방마다 현재 컨텍스트와 누적 출력을 보여준다. 80% 를 넘으면 비우기 배지.
+- `server/approvals.js`, `web/js/approvals.js`, `bin/office`: 결재함. PM 이 `office approval-request` 로 올린 건이 카드로 뜨고, 승인하면 서버가 `gh pr merge` 를 실행한다. 카드에는 증거 게이트(verify.py) 상태가 붙는다.
 - `bin/swe-run`: PM 이 어려운 작업을 Codex 에게 넘길 때 쓰는 래퍼. 스펙 파일 경로를 받아 보고 파일 경로만 돌려준다.
 
 ## 실행
@@ -48,6 +50,14 @@ bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> --resume --message "<피
 래퍼는 `~/.codex/swe.config.toml` 프로필(`codex/swe.config.toml` 사본)을 얹어 돌린다. 스킬 카탈로그를 빼고, 추론 요약과 장황한 출력을 끄고, 도구 출력 상한을 둔다. 기본 설정보다 고정 프롬프트가 15% 작다.
 
 보고는 바뀐 파일, 테스트 결과, 막힌 점 세 항목으로 고정된다. Codex 의 도구 호출은 시니어 캐릭터의 동작이 되고, 세션 id 는 `.pm/sessions/` 에 남아 이어서 지시할 수 있다.
+
+## 결재
+
+```sh
+bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>"
+```
+
+결재함 카드의 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려는 사유를 남긴다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
 
 ## 화면 비용
 

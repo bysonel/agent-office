@@ -2,12 +2,12 @@
 export function createState(config) {
   const chars = {};
   for (const id of Object.keys(config.characters)) chars[id] = { status: 'idle', bubble: '', at: id, going: null, then: null };
-  return { config, chars, tasks: [], last: null };
+  return { config, chars, tasks: [], last: null, subagents: 0 };
 }
 
-function matches(when, ev) {
+function matches(when, ev, state) {
   for (const [k, v] of Object.entries(when)) {
-    if (k === 'sub') { if (!!(ev.agent_id || ev.agent_type) !== v) return false; }
+    if (k === 'sub') { if (!!(ev.agent_id || ev.agent_type || state.subagents > 0) !== v) return false; }
     else if (ev[k] !== v) return false;
   }
   return true;
@@ -16,7 +16,10 @@ const fill = (s, ev) => String(s ?? '').replace(/\{(\w+)\}/g, (_, k) => ev[k] ??
 
 export function apply(state, ev) {
   state.last = ev;
-  const rule = state.config.rules.find(r => matches(r.when, ev));
+  // 훅은 서브에이전트 안의 도구 호출에 agent_id 를 싣지 않는다. Start~Stop 사이의 도구 이벤트는 SWE 것으로 본다.
+  if (ev.event === 'SubagentStart') state.subagents += 1;
+  if (ev.event === 'SubagentStop') state.subagents = Math.max(0, state.subagents - 1);
+  const rule = state.config.rules.find(r => matches(r.when, ev, state));
   if (!rule) return state;
   if (rule.task) {
     if (rule.task === '접수' || !state.tasks[0]) {
