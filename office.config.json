@@ -323,6 +323,50 @@
           "bubble": "어디 보자"
         }
       ]
+    },
+    {
+      "when": {
+        "src": "office",
+        "event": "Approved"
+      },
+      "do": [
+        {
+          "who": "ceo",
+          "status": "talk",
+          "bubble": "승인"
+        },
+        {
+          "who": "pm",
+          "walk": "pm",
+          "bubble": "감사합니다",
+          "then": {
+            "status": "idle",
+            "bubble": ""
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "src": "office",
+        "event": "Rejected"
+      },
+      "do": [
+        {
+          "who": "ceo",
+          "status": "talk",
+          "bubble": "반려"
+        },
+        {
+          "who": "pm",
+          "walk": "pm",
+          "bubble": "다시 보겠습니다",
+          "then": {
+            "status": "idle",
+            "bubble": ""
+          }
+        }
+      ]
     }
   ],
   "display": {

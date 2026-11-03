@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { getUsage } from './usage.js';
+import { approvals } from './approvals.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(ROOT, '..', 'web');
@@ -61,6 +62,9 @@ http.createServer((req, res) => {
     fs.createReadStream(CONFIG).pipe(res);
     return;
   }
+  if (req.method === 'GET' && url.pathname === '/api/approvals') return approvals.list(req, res);
+  const decision = url.pathname.match(/^\/api\/approvals\/([^/]+)\/(approve|reject)$/);
+  if (req.method === 'POST' && decision) return approvals[decision[2]](req, res, decision[1]);
   if (url.pathname === '/api/usage') {
     const sessions = (url.searchParams.get('sessions') || '').split(',').map(s => s.trim()).filter(Boolean);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
