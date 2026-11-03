@@ -1,0 +1,26 @@
+# swe-run 전용 프로필. codex exec -p swe 로 겹쳐 쓴다. 기본 config.toml 위에 얹힌다.
+# 목적: 매 왕복마다 다시 보내는 고정 컨텍스트를 줄이고, 추론·출력 토큰을 아낀다.
+
+# 스킬 카탈로그(약 11KB)를 프롬프트에서 뺀다. 구현 작업에는 필요 없다.
+[skills]
+include_instructions = false
+
+[skills.bundled]
+enabled = false
+
+# 추론 요약과 장황한 출력을 끈다. 추론 강도는 swe-run --effort 로 작업마다 정한다.
+model_reasoning_summary = "none"
+model_verbosity = "low"
+hide_agent_reasoning = true
+
+# 파일 읽기·명령 출력 하나가 히스토리에 남는 상한. 큰 파일을 통째로 읽어 컨텍스트가 붓는 것을 막는다.
+tool_output_token_limit = 4000
+
+# AGENTS.md 는 앞부분만 읽는다.
+project_doc_max_bytes = 4096
+
+[tools]
+web_search = false
+
+[features]
+view_image = false
