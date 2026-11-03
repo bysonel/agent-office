@@ -73,3 +73,12 @@ test('Codex 이벤트: 도구 호출은 시니어 타이핑, 끝나면 PM 에게
   apply(s, { src: 'codex', event: 'CodexDone' });
   assert.equal(s.chars.senior.going, 'pm');
 });
+
+test('SubagentStart 뒤의 도구 이벤트는 agent_id 가 없어도 SWE 가 맡는다', () => {
+  const s = apply(fresh(), { event: 'SubagentStart' });
+  apply(s, { event: 'PreToolUse', tool: 'Bash' });
+  assert.equal(s.chars.swe.status, 'typing');
+  apply(s, { event: 'SubagentStop' });
+  apply(s, { event: 'PreToolUse', tool: 'Bash' });
+  assert.equal(s.chars.pm.status, 'working');
+});

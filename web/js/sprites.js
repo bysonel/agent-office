@@ -9,12 +9,12 @@ const FRONT_IDLE = [
   '..ohhhhhhhhhho..',
   '..ohHhhhhhhHho..',
   '..ohsssssssshо..'.replace('о', 'o'),
-  '..ossssssssssso.',
-  '..osswessswesso.',
-  '..ossssssssssso.',
-  '...ossSSSSsso...',
+  '..oSsssssssssso.',
+  '..oSswessswesso.',
+  '..oSsssssssssso.',
+  '...oSssSSSsso...',
   '....osssssso....',
-  '...occccccccco..',
+  '...ocCccccccCo..',
   '..occccccccccco.',
   '..ocCccccccCcco.',
   '..ossccccccsso..',
@@ -138,19 +138,23 @@ export function bakeTiles(theme) {
   tiles.rugEdgeB = make(c => { c.drawImage(tiles.rug, 0, 0); R(c, 0, 14, 16, 2, T.rugEdge); R(c, 0, 13, 16, 1, T.rugHi); });
   tiles.wallTop = make(c => { R(c, 0, 0, 16, 16, T.wall); R(c, 0, 0, 16, 5, T.wallTop); R(c, 0, 0, 16, 1, T.wallTopHi); R(c, 0, 4, 16, 1, T.wallTopEdge); R(c, 0, 11, 16, 1, T.wallBaseHi); R(c, 0, 12, 16, 1, T.wallBase); });
   tiles.wallFace = make(c => { R(c, 0, 0, 16, 16, T.wall); R(c, 0, 0, 16, 1, T.wallHi); R(c, 0, 12, 16, 4, T.wallBase); R(c, 0, 12, 16, 1, T.wallBaseHi); });
-  tiles.window = make(c => { R(c, 0, 0, 16, 16, T.wall); R(c, 0, 0, 16, 1, T.wallHi); R(c, 0, 12, 16, 4, T.wallBase); R(c, 0, 12, 16, 1, T.wallBaseHi); R(c, 2, 2, 12, 9, T.outline); R(c, 3, 3, 10, 7, T.sky); R(c, 3, 3, 10, 2, T.skyHi); R(c, 7, 3, 1, 7, T.outline); R(c, 3, 6, 10, 1, T.outline); });
+  tiles.window = make(c => { c.drawImage(tiles.wallFace, 0, 0); R(c, 1, 1, 14, 10, T.frame); R(c, 2, 2, 12, 8, T.sky); R(c, 2, 2, 12, 3, T.skyHi); R(c, 7, 2, 1, 8, T.frame); R(c, 2, 5, 12, 1, T.frame); R(c, 1, 11, 14, 1, T.frameHi); R(c, 0, 1, 2, 10, T.curtain); R(c, 14, 1, 2, 10, T.curtain); R(c, 0, 1, 1, 10, T.curtainHi); R(c, 15, 1, 1, 10, T.curtainHi); });
   tiles.glassV = make(c => { c.drawImage(tiles.floor, 0, 0); R(c, 4, 0, 8, 16, T.glass); R(c, 4, 0, 1, 16, T.glassEdge); R(c, 11, 0, 1, 16, T.glassEdge); R(c, 6, 0, 1, 16, T.glassHi); R(c, 5, 0, 6, 1, T.glassRail); });
   tiles.glassH = make(c => { R(c, 0, 0, 16, 16, T.floor); R(c, 0, 7, 16, 1, T.floorLine); R(c, 0, 6, 16, 4, T.glass); R(c, 0, 6, 16, 1, T.glassEdge); R(c, 0, 9, 16, 1, T.glassEdge); });
   tiles.glassCorner = make(c => { R(c, 0, 0, 16, 16, T.floor); R(c, 6, 6, 10, 4, T.glass); R(c, 6, 6, 4, 10, T.glass); R(c, 6, 6, 1, 10, T.glassEdge); R(c, 6, 6, 10, 1, T.glassEdge); R(c, 9, 9, 7, 1, T.glassEdge); R(c, 9, 9, 1, 7, T.glassEdge); });
   tiles.door = make(c => { c.drawImage(tiles.floor, 0, 0); R(c, 4, 0, 8, 2, T.glassEdge); R(c, 4, 14, 8, 2, T.glassEdge); R(c, 3, 3, 10, 10, T.doorMat); R(c, 4, 4, 8, 8, T.doorMatHi); });
-  tiles.deskL = make(c => { R(c, 0, 2, 16, 12, T.outline); R(c, 1, 3, 15, 10, T.desk); R(c, 1, 3, 15, 2, T.deskHi); R(c, 1, 11, 15, 2, T.deskShade); R(c, 3, 7, 10, 3, T.keyboard); R(c, 4, 8, 8, 1, T.keyboardKey); });
+  tiles.deskL = make(c => { R(c, 0, 2, 16, 12, T.outline); R(c, 1, 3, 15, 10, T.desk); R(c, 1, 3, 15, 2, T.deskHi); R(c, 1, 11, 15, 2, T.deskShade); R(c, 5, 7, 10, 3, T.keyboard); R(c, 6, 8, 8, 1, T.keyboardKey); R(c, 1, 5, 3, 3, T.mug); R(c, 1, 5, 3, 1, T.mugHi); R(c, 4, 6, 1, 1, T.mug); R(c, 11, 3, 4, 3, T.paper); R(c, 12, 4, 2, 1, T.paperLine); });
   tiles.deskR = make(c => { R(c, 0, 2, 16, 12, T.outline); R(c, 0, 3, 15, 10, T.desk); R(c, 0, 3, 15, 2, T.deskHi); R(c, 0, 11, 15, 2, T.deskShade); R(c, 3, 5, 10, 6, T.outline); R(c, 4, 6, 8, 4, T.screenOff); R(c, 7, 11, 2, 1, T.outline); R(c, 5, 12, 6, 1, T.outline); });
   tiles.deskROn = make(c => { c.drawImage(tiles.deskR, 0, 0); R(c, 4, 6, 8, 4, T.screenOn); R(c, 5, 7, 3, 1, T.screenText); R(c, 5, 8, 5, 1, T.screenText); });
-  tiles.chair = make(c => { R(c, 3, 3, 10, 11, T.outline); R(c, 4, 4, 8, 9, T.chair); R(c, 4, 4, 8, 3, T.chairBack); R(c, 5, 8, 6, 4, T.chairHi); });
+  tiles.chair = make(c => { R(c, 3, 3, 10, 11, T.outline); R(c, 4, 4, 8, 9, T.chair); R(c, 4, 4, 8, 3, T.chairBack); R(c, 5, 8, 6, 4, T.chairHi); R(c, 2, 7, 2, 5, T.outline); R(c, 12, 7, 2, 5, T.outline); R(c, 2, 8, 1, 3, T.chairBack); R(c, 13, 8, 1, 3, T.chairBack); });
   tiles.table = make(c => { R(c, 0, 0, 16, 16, T.tableEdge); R(c, 1, 1, 14, 14, T.table); });
   tiles.tableTop = make(c => { R(c, 0, 1, 16, 15, T.tableEdge); R(c, 1, 2, 14, 14, T.table); R(c, 1, 2, 14, 2, T.tableHi); });
-  tiles.plant = make(c => { R(c, 5, 10, 6, 5, T.pot); R(c, 5, 10, 6, 1, T.potHi); R(c, 3, 4, 10, 7, T.leaf); R(c, 2, 6, 3, 3, T.leaf); R(c, 11, 5, 3, 3, T.leaf); R(c, 5, 2, 6, 4, T.leafHi); R(c, 7, 1, 2, 2, T.leafHi); });
+  tiles.plant = make(c => { R(c, 4, 10, 8, 5, T.outline); R(c, 5, 11, 6, 4, T.pot); R(c, 5, 11, 6, 1, T.potHi); R(c, 2, 3, 12, 8, T.outline); R(c, 3, 4, 10, 6, T.leaf); R(c, 2, 6, 3, 3, T.leafDark); R(c, 11, 5, 3, 3, T.leafDark); R(c, 5, 2, 6, 4, T.leafHi); R(c, 7, 1, 2, 2, T.leafHi); R(c, 4, 8, 4, 2, T.leafDark); });
   tiles.projector = make(c => { R(c, 1, 2, 14, 10, T.outline); R(c, 2, 3, 12, 8, T.board); R(c, 3, 4, 6, 1, T.boardText); R(c, 3, 6, 9, 1, T.boardText); R(c, 3, 8, 4, 1, T.boardText); });
+  tiles.clock = make(c => { c.drawImage(tiles.wallFace, 0, 0); R(c, 4, 2, 8, 8, T.outline); R(c, 5, 3, 6, 6, T.clockFace); R(c, 8, 4, 1, 3, T.outline); R(c, 8, 6, 2, 1, T.outline); });
+  tiles.shelfTop = make(c => { R(c, 1, 2, 14, 14, T.outline); R(c, 2, 3, 12, 13, T.shelf); R(c, 2, 3, 12, 1, T.shelfHi); R(c, 3, 5, 2, 6, T.bookA); R(c, 5, 5, 2, 6, T.bookB); R(c, 7, 6, 2, 5, T.bookC); R(c, 9, 5, 3, 6, T.bookA); R(c, 2, 11, 12, 1, T.outline); });
+  tiles.shelfBottom = make(c => { R(c, 1, 0, 14, 14, T.outline); R(c, 2, 0, 12, 13, T.shelf); R(c, 3, 2, 3, 6, T.bookB); R(c, 6, 3, 2, 5, T.bookC); R(c, 8, 2, 2, 6, T.bookA); R(c, 10, 2, 3, 6, T.bookB); R(c, 2, 8, 12, 1, T.outline); R(c, 2, 9, 12, 4, T.shelfDark); });
+  tiles.cooler = make(c => { R(c, 5, 1, 6, 5, T.outline); R(c, 6, 2, 4, 3, T.sky); R(c, 6, 2, 4, 1, T.skyHi); R(c, 4, 6, 8, 9, T.outline); R(c, 5, 7, 6, 7, T.coolerBody); R(c, 5, 7, 6, 1, T.wallHi); R(c, 6, 9, 1, 1, '#e35d5d'); R(c, 9, 9, 1, 1, '#5aa9e6'); });
   tiles.shadow = make(c => { c.fillStyle = 'rgba(40,30,30,0.28)'; c.beginPath(); c.ellipse(8, 14, 6, 2.5, 0, 0, Math.PI * 2); c.fill(); });
   tiles.stamp = make(c => { R(c, 3, 3, 10, 10, T.outline); R(c, 4, 4, 8, 8, '#e35d5d'); R(c, 6, 6, 4, 4, '#fff2f2'); });
   return tiles;
@@ -164,5 +168,7 @@ export const THEMES = {
     desk: '#e9d4ae', deskHi: '#f6e6c6', deskShade: '#c9ad82', keyboard: '#5b5f6b', keyboardKey: '#8a8f9c', screenOff: '#3b4254', screenOn: '#7fd3ff', screenText: '#d6f3ff',
     chair: '#5a6fa8', chairHi: '#7f92c4', chairBack: '#3f4f80', table: '#9c6b43', tableEdge: '#6b4a2e', tableHi: '#b5835a', pot: '#a35f3a', potHi: '#c47a4e', leaf: '#3f8a4b', leafHi: '#62ad67',
     board: '#eef4f8', boardText: '#7aa0c0',
+    frame: '#8d6a4b', frameHi: '#b08a63', curtain: '#c96a5b', curtainHi: '#e2877a', mug: '#e9eef2', mugHi: '#ffffff', paper: '#fbf8ee', paperLine: '#b9b2a2',
+    leafDark: '#2f6b3a', clockFace: '#fbf8ee', shelf: '#a97a4f', shelfHi: '#c4946a', shelfDark: '#7d5838', bookA: '#c45c4c', bookB: '#4f7fb8', bookC: '#d8b64a', coolerBody: '#e8eef0',
   },
 };
