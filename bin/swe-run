@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""SWE 래퍼. PM(Claude Code)이 스펙 파일 경로만 넘기면 Codex 를 띄우고 보고 파일 경로만 돌려준다.
+
+  swe-run codex --spec .pm/spec-001.md [--cwd DIR] [--resume] [--effort low|medium|high]
+
+- Codex 이벤트 스트림(--json)을 사무실 이벤트 로그로 바꿔 시니어 캐릭터를 움직인다.
+- 보고는 --output-schema 로 세 항목(바뀐 파일, 테스트 결과, 막힌 점)으로 고정한다.
+- 세션(thread) id 는 .pm/sessions/<스펙이름>.json 에 남겨 --resume 으로 이어간다.
+- stdout 에는 보고 파일 경로 한 줄만 찍는다. PM 은 그 파일만 읽는다.
+"""
+import argparse, json, os, subprocess, sys, time
+
+LOG = os.path.expanduser(os.environ.get("OFFICE_EVENTS", "~/.claude/office/events.jsonl"))
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "changed_files": {"type": "array", "items": {"type": "string"}},
+        "tests": {"type": "string"},
+        "blockers": {"type": "string"},
+    },
+    "required": ["changed_files", "tests", "blockers"],
+    "additionalProperties": False,
+}
+BRIEF = """너는 이 레포의 시니어 개발자다. 아래 스펙 파일을 읽고 그대로 구현하라.
+
+규칙
+- 도구 호출을 최소로 한다. 스펙에 적힌 파일만 열고, 탐색성 읽기(ls -R, grep 전체, 긴 파일 통째 읽기)는 하지 않는다. 가능하면 수정과 검증을 한 번의 명령으로 묶는다.
+- 스펙에 적힌 범위만 한다. 범위 밖 수정은 하지 않는다.
+- 스펙의 완료 조건에 있는 테스트나 검증 명령을 직접 돌리고 결과를 확인한다.
+- 커밋, 푸시, 브랜치 변경은 하지 않는다.
+- 막히면 추측으로 메우지 말고 blockers 에 무엇이 막혔는지 적는다.
+
+보고는 JSON 세 항목만: changed_files(바뀐 파일 경로 목록), tests(돌린 명령과 결과 한 줄), blockers(없으면 "없음").
+
+스펙 파일: {spec}
+"""
+
+def session_of_last_codex_call():
+    """사무실 로그에서 가장 최근 'codex 호출' 줄의 세션 id 를 찾아 같은 방에 붙인다."""
+    try:
+        with open(LOG, encoding="utf-8") as f:
+            lines = f.readlines()[-200:]
+        for line in reversed(lines):
+            d = json.loads(line)
+            if d.get("engine") == "codex" and d.get("event") == "PreToolUse":
+                return d.get("session", "")
+    except Exception:
+        pass
+    return ""
+
+def rel(path, cwd):
+    try: return os.path.relpath(path, cwd)
+    except Exception: return path
+
+def emit(ev):
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+def run_codex(a):
+    spec = os.path.abspath(a.spec)
+    name = os.path.splitext(os.path.basename(spec))[0]
+    cwd = os.path.abspath(a.cwd)
+    pm = os.path.join(cwd, ".pm"); os.makedirs(os.path.join(pm, "sessions"), exist_ok=True)
+    sess_file = os.path.join(pm, "sessions", name + ".json")
+    report = os.path.join(pm, f"report-{name}.md")
+    schema = os.path.join(pm, "sessions", "report.schema.json")
+    with open(schema, "w") as f: json.dump(SCHEMA, f)
+
+    common = ["--json", "-p", "swe", "-C", cwd, "--sandbox", "workspace-write", "--skip-git-repo-check",
+              "-c", f"model_reasoning_effort={a.effort}", "--output-schema", schema, "-o", report]
+    cmd = ["codex", "exec", *common]
+    prompt = BRIEF.format(spec=spec)
+    if a.resume and os.path.exists(sess_file):
+        tid = json.load(open(sess_file))["thread_id"]
+        cmd = ["codex", "exec", "resume", *common, tid]
+        prompt = a.message or "이전 보고의 막힌 점과 PM 피드백을 반영해 이어서 진행하라. 보고 형식은 같다.\n" + (f"PM 피드백: {a.message}" if a.message else "")
+    cmd.append(prompt)
+
+    session = session_of_last_codex_call()
+    base = {"src": "codex", "session": session, "spec": name}
+    emit({**base, "ts": round(time.time(), 3), "event": "CodexStart", "detail": name})
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    usage = None; thread_id = None
+    for line in proc.stdout:
+        line = line.strip()
+        if not line: continue
+        try: d = json.loads(line)
+        except Exception: continue
+        t = d.get("type"); item = d.get("item") or {}
+        if t == "thread.started":
+            thread_id = d.get("thread_id")
+            with open(sess_file, "w") as f: json.dump({"thread_id": thread_id, "spec": spec, "started": time.time()}, f)
+        elif t == "item.started" and item.get("type") in ("command_execution", "file_change"):
+            detail = item.get("command") or ", ".join(rel(c.get("path", ""), cwd) for c in item.get("changes", []))
+            emit({**base, "ts": round(time.time(), 3), "event": "CodexTool", "tool": item.get("type"), "detail": " ".join(str(detail).split())[:120]})
+        elif t == "item.completed" and item.get("type") == "file_change":
+            emit({**base, "ts": round(time.time(), 3), "event": "CodexTool", "tool": "file_change", "detail": ", ".join(rel(c.get("path", ""), cwd) for c in item.get("changes", []))[:120]})
+        elif t == "turn.completed":
+            usage = d.get("usage")
+        elif t in ("turn.failed", "error"):
+            emit({**base, "ts": round(time.time(), 3), "event": "CodexError", "detail": str(d.get("message") or (d.get("error") or {}).get("message"))[:120]})
+    proc.wait()
+    err = proc.stderr.read()
+    u = usage or {}
+    emit({**base, "ts": round(time.time(), 3), "event": "CodexDone", "detail": name, "exit": proc.returncode,
+          "tokens": u.get("input_tokens"), "cached": u.get("cached_input_tokens"), "output_tokens": u.get("output_tokens")})
+    if proc.returncode != 0 or not os.path.exists(report):
+        sys.stderr.write(err[-2000:] + "\n")
+        sys.stderr.write(f"codex 종료 코드 {proc.returncode}, 보고 파일 없음\n")
+        return 1
+    # 보고 파일을 사람이 읽기 좋은 형태로 다듬는다
+    try:
+        rep = json.loads(open(report, encoding="utf-8").read())
+        text = "## 바뀐 파일\n" + ("\n".join(f"- {p}" for p in rep["changed_files"]) or "- 없음") + \
+               f"\n\n## 테스트\n{rep['tests']}\n\n## 막힌 점\n{rep['blockers']}\n"
+        if usage:
+            fresh = (usage.get("input_tokens") or 0) - (usage.get("cached_input_tokens") or 0)
+            text += f"\n(codex 토큰: 입력 {usage.get('input_tokens')} 중 새로 쓴 것 {fresh}, 캐시 {usage.get('cached_input_tokens')}, 출력 {usage.get('output_tokens')})\n"
+        open(report, "w", encoding="utf-8").write(text)
+    except Exception:
+        pass
+    print(report)
+    return 0
+
+def main():
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="engine", required=True)
+    c = sub.add_parser("codex")
+    c.add_argument("--spec", required=True)
+    c.add_argument("--cwd", default=".")
+    c.add_argument("--resume", action="store_true")
+    c.add_argument("--message", default="")
+    c.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
+    a = p.parse_args()
+    sys.exit(run_codex(a))
+
+if __name__ == "__main__":
+    main()

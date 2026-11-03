@@ -24,11 +24,13 @@ test('Agent 호출이면 PM 이 SWE 자리로 간다', () => {
   assert.equal(s.chars.pm.status, 'working');
 });
 
-test('codex exec 는 시니어가 받고, 끝나면 PM 에게 보고하고 자리로 돌아간다', () => {
+test('codex 호출은 시니어가 받고, 끝나면 PM 에게 보고하고 자리로 돌아간다', () => {
   const s = apply(fresh(), { event: 'PreToolUse', tool: 'Bash', engine: 'codex' });
   assert.equal(s.chars.senior.status, 'working');
-  apply(s, { event: 'PostToolUse', tool: 'Bash', engine: 'codex' });
+  apply(s, { src: 'codex', event: 'CodexDone' });
   assert.equal(s.chars.senior.going, 'pm');
+  apply(s, { event: 'PostToolUse', tool: 'Bash', engine: 'codex' });
+  assert.equal(s.chars.pm.bubble, '보고 확인');
   arrived(s, 'senior');
   assert.equal(s.chars.senior.going, 'senior');
 });
@@ -62,4 +64,12 @@ test('PM 은 지시한 뒤 자기 자리로 돌아온다', () => {
   assert.equal(s.chars.pm.going, 'pm');
   arrived(s, 'pm');
   assert.equal(s.chars.pm.at, 'pm');
+});
+
+test('Codex 이벤트: 도구 호출은 시니어 타이핑, 끝나면 PM 에게 보고', () => {
+  const s = apply(fresh(), { src: 'codex', event: 'CodexTool', tool: 'command_execution', detail: 'npm test' });
+  assert.equal(s.chars.senior.status, 'typing');
+  assert.equal(s.chars.senior.bubble, 'npm test');
+  apply(s, { src: 'codex', event: 'CodexDone' });
+  assert.equal(s.chars.senior.going, 'pm');
 });
