@@ -45,6 +45,8 @@ bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> [--effort high]
 bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> --resume --message "<피드백>"
 ```
 
+래퍼는 `~/.codex/swe.config.toml` 프로필(`codex/swe.config.toml` 사본)을 얹어 돌린다. 스킬 카탈로그를 빼고, 추론 요약과 장황한 출력을 끄고, 도구 출력 상한을 둔다. 기본 설정보다 고정 프롬프트가 15% 작다.
+
 보고는 바뀐 파일, 테스트 결과, 막힌 점 세 항목으로 고정된다. Codex 의 도구 호출은 시니어 캐릭터의 동작이 되고, 세션 id 는 `.pm/sessions/` 에 남아 이어서 지시할 수 있다.
 
 ## 화면 비용
