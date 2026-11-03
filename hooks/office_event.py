@@ -37,10 +37,12 @@ def main():
         elif tool == "Bash":
             cmd = ti.get("command") or ""
             ev["detail"] = head(cmd)
-            if "codex exec" in cmd:
+            if "codex exec" in cmd or "swe-run codex" in cmd:
                 ev["engine"] = "codex"
         else:
             ev["detail"] = head(ti.get("description") or ti.get("prompt") or "")
+    if ev["event"] in ("SessionStart", "SessionEnd") and d.get("cwd"):
+        ev["cwd"] = d["cwd"]
     if ev["event"] == "UserPromptSubmit":
         ev["detail"] = head(d.get("prompt"))
     if ev["event"] == "Notification":

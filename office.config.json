@@ -42,7 +42,7 @@
       ]
     }
   },
-  "_규칙설명": "when 의 조건이 모두 맞는 첫 규칙만 적용된다. 조건: event, tool, engine, sub(서브에이전트 안에서 난 이벤트면 true), kind. do: who 에게 status/bubble 을 주고, walk 가 있으면 그 사람이 지금 있는 곳으로 걸어간 뒤 then 상태가 된다. back 이면 보고 후 자기 자리로 돌아온다. task 는 업무 보드 상태.",
+  "_규칙설명": "when 의 조건이 모두 맞는 첫 규칙만 적용된다. 조건: event, tool, engine, sub(서브에이전트 안에서 난 이벤트면 true), kind. do: who 에게 status/bubble 을 주고, walk 가 있으면 그 사람이 지금 있는 곳으로 걸어간 뒤 then 상태가 된다. back 이면 보고 후 자기 자리로 돌아온다. task 는 업무 보드 상태. src 는 이벤트 출처(claude 또는 codex).",
   "statuses": [
     "idle",
     "thinking",
@@ -175,8 +175,34 @@
     },
     {
       "when": {
-        "event": "PostToolUse",
-        "engine": "codex"
+        "src": "codex",
+        "event": "CodexTool"
+      },
+      "do": [
+        {
+          "who": "senior",
+          "status": "typing",
+          "bubble": "{detail}"
+        }
+      ]
+    },
+    {
+      "when": {
+        "src": "codex",
+        "event": "CodexError"
+      },
+      "do": [
+        {
+          "who": "senior",
+          "status": "waiting",
+          "bubble": "막힘: {detail}"
+        }
+      ]
+    },
+    {
+      "when": {
+        "src": "codex",
+        "event": "CodexDone"
       },
       "do": [
         {
@@ -188,6 +214,19 @@
             "bubble": "",
             "back": true
           }
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PostToolUse",
+        "engine": "codex"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "status": "working",
+          "bubble": "보고 확인"
         }
       ]
     },

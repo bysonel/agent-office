@@ -16,6 +16,8 @@
   .name { position:absolute; transform:translate(-50%,0); font-size:11px; font-weight:700; letter-spacing:.02em; text-shadow:0 1px 0 #000, 0 0 3px #000; white-space:nowrap }
   .bubble { position:absolute; transform:translate(-50%,-100%); background:#fffdf5; color:#2a2420; border:2px solid #4a3f3a; border-radius:6px; padding:2px 7px; font-size:12px; font-weight:600; white-space:nowrap; box-shadow:2px 2px 0 #4a3f3a }
   .bubble::after { content:""; position:absolute; left:50%; bottom:-7px; width:6px; height:6px; background:#fffdf5; border-right:2px solid #4a3f3a; border-bottom:2px solid #4a3f3a; transform:translateX(-50%) rotate(45deg) }
+  .room-title { position:absolute; font-size:11px; font-weight:700; color:#fffdf5; background:rgba(58,47,46,.85); padding:1px 7px; border-radius:4px; white-space:nowrap }
+  .task small { font-size:10px; color:var(--mute); white-space:nowrap }
   #hud { position:absolute; left:16px; top:14px; display:flex; gap:8px; align-items:center; font-size:12px; color:var(--mute) }
   #hud .dot { width:8px; height:8px; border-radius:50%; background:var(--warn) }
   #hud.live .dot { background:var(--ok) }
