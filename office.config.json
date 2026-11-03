@@ -1,0 +1,288 @@
+{
+  "_설명": "캐릭터 이름·색·자리와 훅 이벤트별 반응 규칙. 서버 재시작 없이 페이지 새로고침으로 반영된다.",
+  "characters": {
+    "ceo": {
+      "name": "대표",
+      "color": "#e8d26a",
+      "hair": "#3a2a1c",
+      "desk": [
+        9,
+        -6
+      ]
+    },
+    "pm": {
+      "name": "PM",
+      "color": "#5aa9e6",
+      "hair": "#5a3d2b",
+      "desk": [
+        0,
+        -1
+      ]
+    },
+    "swe": {
+      "name": "SWE",
+      "color": "#f28c6b",
+      "hair": "#a0522d",
+      "desk": [
+        -6,
+        3
+      ]
+    },
+    "senior": {
+      "name": "시니어",
+      "color": "#b18cff",
+      "hair": "#2b2b2b",
+      "desk": [
+        6,
+        3
+      ]
+    }
+  },
+  "_규칙설명": "when 의 조건이 모두 맞는 첫 규칙만 적용된다. 조건: event, tool, engine, sub(서브에이전트 안에서 난 이벤트면 true), kind. do: who 에게 status/bubble 을 주고, walk 가 있으면 그 사람이 지금 있는 곳으로 걸어간 뒤 then 상태가 된다. back 이면 보고 후 자기 자리로 돌아온다. task 는 업무 보드 상태.",
+  "statuses": [
+    "idle",
+    "thinking",
+    "working",
+    "typing",
+    "talk",
+    "listening",
+    "waiting",
+    "approval",
+    "walk"
+  ],
+  "rules": [
+    {
+      "when": {
+        "event": "SessionStart"
+      },
+      "do": [
+        {
+          "who": "*",
+          "status": "idle",
+          "bubble": ""
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "UserPromptSubmit"
+      },
+      "task": "접수",
+      "do": [
+        {
+          "who": "ceo",
+          "status": "talk",
+          "bubble": "기획 전달"
+        },
+        {
+          "who": "pm",
+          "status": "thinking",
+          "bubble": "생각중"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PreToolUse",
+        "tool": "Agent"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "walk": "swe",
+          "bubble": "지시",
+          "then": {
+            "status": "working",
+            "bubble": "분담",
+            "back": true
+          }
+        },
+        {
+          "who": "swe",
+          "status": "listening",
+          "bubble": "네, PM님"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PreToolUse",
+        "engine": "codex"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "walk": "senior",
+          "bubble": "어려운 건 시니어에게",
+          "then": {
+            "status": "working",
+            "bubble": "",
+            "back": true
+          }
+        },
+        {
+          "who": "senior",
+          "status": "working",
+          "bubble": "원인 분석"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PreToolUse",
+        "tool": "AskUserQuestion"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "walk": "ceo",
+          "bubble": "여쭤볼 게",
+          "then": {
+            "status": "waiting",
+            "bubble": "질문"
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PreToolUse",
+        "sub": true
+      },
+      "do": [
+        {
+          "who": "swe",
+          "status": "typing",
+          "bubble": "{tool}"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PreToolUse"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "status": "working",
+          "bubble": "{tool}"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PostToolUse",
+        "engine": "codex"
+      },
+      "do": [
+        {
+          "who": "senior",
+          "walk": "pm",
+          "bubble": "보고",
+          "then": {
+            "status": "idle",
+            "bubble": "",
+            "back": true
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "PostToolUse",
+        "tool": "Agent"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "status": "working",
+          "bubble": "검토"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "SubagentStart"
+      },
+      "do": [
+        {
+          "who": "swe",
+          "status": "working",
+          "bubble": "작업중"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "SubagentStop"
+      },
+      "do": [
+        {
+          "who": "swe",
+          "walk": "pm",
+          "bubble": "완료 보고",
+          "then": {
+            "status": "idle",
+            "bubble": "",
+            "back": true
+          }
+        },
+        {
+          "who": "pm",
+          "status": "working",
+          "bubble": "확인"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "Notification",
+        "kind": "permission_prompt"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "status": "waiting",
+          "bubble": "승인 필요"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "Notification"
+      },
+      "do": [
+        {
+          "who": "pm",
+          "status": "waiting",
+          "bubble": "{detail}"
+        }
+      ]
+    },
+    {
+      "when": {
+        "event": "Stop"
+      },
+      "task": "결재 대기",
+      "do": [
+        {
+          "who": "pm",
+          "walk": "ceo",
+          "bubble": "결재 올립니다",
+          "then": {
+            "status": "approval",
+            "bubble": "결재 요청"
+          }
+        }
+      ]
+    }
+  ],
+  "display": {
+    "idleAfterSec": 90,
+    "maxTasks": 8,
+    "maxEvents": 10,
+    "fps": 30,
+    "pixelRatio": 1,
+    "shadows": true
+  }
+}

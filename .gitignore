@@ -1,0 +1,5 @@
+.evidence/
+node_modules/
+runtime/
+.playwright-mcp/
+runtime.log
