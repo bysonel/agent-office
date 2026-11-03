@@ -26,9 +26,9 @@ async function refresh() {
       } catch { /* An invalid URL remains plain text. */ }
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      card.append(link, element('span', { passed: '통과', failed: '실패', none: '게이트 없음' }[record.gate.status], `gate ${record.gate.status}`));
+      card.append(link, element('span', record.gate.message || { passed: '통과', failed: '실패', none: '게이트 없음' }[record.gate.status], `gate ${record.gate.status}`));
       if (record.note) card.append(element('p', record.note));
-      const message = element('p', record.status === 'merged' ? '머지됨' : record.error || ({ rejected: '반려됨', approving: '승인 처리 중', pending: '승인 대기' }[record.status] || record.status));
+      const message = element('p', record.status === 'merged' ? '머지됨' : record.error || ({ rejected: '반려됨', approving: '승인 처리 중', pending: '승인 대기', approved: '승인됨', failed: '실패' }[record.status] || record.status));
       card.append(message);
       if (record.decisionNote) card.append(element('p', record.decisionNote));
       for (const [action, label] of [['approve', '승인'], ['reject', '반려']]) {
