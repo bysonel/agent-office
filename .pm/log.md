@@ -1,2 +1,3 @@
 - 2026-11-03 spec-001(토큰 계기판, Sonnet) spec-002(결재함, Codex) → PR #2 결재 대기
 - 2026-11-04 spec-003(macOS 앱, Sonnet) → PR #3 머지. spec-004(한 사무실 부서 구조, Sonnet) → PR #4
+- 2026-11-04 spec-005(MetroCity 캐릭터, Sonnet) → PR #5

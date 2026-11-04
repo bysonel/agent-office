@@ -10,7 +10,13 @@
         31,
         4
       ],
-      "fixed": true
+      "fixed": true,
+      "sprite": {
+        "skin": 1,
+        "outfit": 3,
+        "hair": 2,
+        "hairColor": "#6b4a2f"
+      }
     },
     "pm": {
       "name": "PM",
@@ -20,7 +26,13 @@
       "desk": [
         6,
         1
-      ]
+      ],
+      "sprite": {
+        "skin": 0,
+        "outfit": 1,
+        "hair": 5,
+        "hairColor": "#a06a3c"
+      }
     },
     "swe": {
       "name": "SWE",
@@ -30,7 +42,13 @@
       "desk": [
         1,
         1
-      ]
+      ],
+      "sprite": {
+        "skin": 2,
+        "outfit": 4,
+        "hair": 1,
+        "hairColor": "#e07a45"
+      }
     },
     "senior": {
       "name": "시니어",
@@ -40,7 +58,13 @@
       "desk": [
         1,
         5
-      ]
+      ],
+      "sprite": {
+        "skin": 3,
+        "outfit": 2,
+        "hair": 6,
+        "hairColor": "#3b3b44"
+      }
     }
   },
   "_규칙설명": "when 의 조건이 모두 맞는 첫 규칙만 적용된다. 조건: event, tool, engine, sub(서브에이전트 안에서 난 이벤트면 true), kind. do: who 에게 status/bubble 을 주고, walk 가 있으면 그 사람이 지금 있는 곳으로 걸어간 뒤 then 상태가 된다. back 이면 보고 후 자기 자리로 돌아온다. task 는 업무 보드 상태. src 는 이벤트 출처(claude 또는 codex).",
@@ -375,6 +399,7 @@
     "maxTasks": 8,
     "maxEvents": 10,
     "fps": 30,
-    "theme": "day"
+    "theme": "day",
+    "characterStyle": "metrocity"
   }
 }

@@ -9,6 +9,7 @@ import { approvals } from './approvals.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(ROOT, '..', 'web');
+const ASSETS = path.join(ROOT, '..', 'assets');
 const LOG = (process.env.OFFICE_EVENTS || '~/.claude/office/events.jsonl').replace(/^~/, os.homedir());
 const PORT = Number(process.env.PORT || 8765);
 const REPLAY = 40;
@@ -76,7 +77,15 @@ http.createServer((req, res) => {
     res.end('[' + lastLines(Number(url.searchParams.get('n') || 200)).join(',') + ']');
     return;
   }
-  let file = path.join(WEB, url.pathname === '/' ? 'index.html' : url.pathname);
+  if (url.pathname.startsWith('/assets/')) {
+    const afile = path.join(ASSETS, decodeURIComponent(url.pathname.slice('/assets/'.length)));
+    if (!afile.startsWith(ASSETS) || !fs.existsSync(afile) || fs.statSync(afile).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(afile)] || 'application/octet-stream' });
+    fs.createReadStream(afile).pipe(res);
+    return;
+  }
+  const pathname = decodeURIComponent(url.pathname);
+  let file = path.join(WEB, pathname === '/' ? 'index.html' : pathname);
   if (!file.startsWith(WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);

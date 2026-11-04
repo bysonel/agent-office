@@ -10,7 +10,7 @@ export function createApprovals({
   verify = path.join(os.homedir(), '.codex/hooks/verify.py'),
   run = (command, args, options) => new Promise((resolve, reject) => {
     execFile(command, args, { ...options, timeout: 120000 }, (error, stdout, stderr) => {
-      if (error) { error.message = stderr?.trim() || error.message; reject(error); }
+      if (error) { error.stdout = stdout; error.message = stderr?.trim() || error.message; reject(error); }
       else resolve({ stdout, stderr });
     });
   }),
@@ -44,7 +44,8 @@ export function createApprovals({
       await run('python3', [verify, 'status'], { cwd: record.repo });
       return { status: 'passed', message: '통과' };
     } catch (error) {
-      return { status: 'failed', message: error.message };
+      const last = String(error.stdout || '').trim().split('\n').pop();
+      return { status: last && last.includes('재검증') ? 'stale' : 'failed', message: last || error.message };
     }
   }
   function send(res, code, body) {
