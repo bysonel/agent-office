@@ -67,13 +67,11 @@ export async function updateMeters(views, scale) {
     } catch { /* 네트워크 문제면 다음 주기에 다시 시도 */ }
   }
 
-  const multi = views.length > 1;
   for (const v of views) {
     const node = ensureNode(overlay, v.room);
     const usage = usageMap[sessionId8(v.room.id)];
     render(node, usage, v.room);
-    const tileX = multi ? v.origin.x + 1 : v.origin.x + 0.3;
-    const tileY = multi ? v.origin.y + 1 : v.origin.y + 0.3;
+    const tileX = v.origin.x + 1, tileY = v.origin.y + 1;
     node.style.transform = `translate(${tileX * 16 * scale}px, ${tileY * 16 * scale}px)`;
   }
 }
