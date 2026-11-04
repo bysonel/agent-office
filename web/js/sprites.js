@@ -125,6 +125,73 @@ export function bakeCharacter({ hair, shirt }) {
   return baked;
 }
 
+// MetroCity(CC0) 캐릭터 팩: 32x32 레이어 시트. 몸(피부 톤 6줄) × 옷(6종) × 머리(8종) 를 합성해 쓴다.
+// 시트는 24칸(가로) 짜리고, 6칸씩 네 방향 묶음이다. 각 6칸은 (서기, 걷기1, 걷기2, 서기, 걷기1', 걷기2')
+// 패턴(불투명 픽셀 수가 310,292,287,310,292,287 로 반복, 확인: python 으로 실측).
+// 방향 순서는 Character Model.png 를 실제로 잘라 렌더해 눈으로 확인했다(확인에 쓴 스크립트는 세션 로그에만 있음):
+//   0~5칸  = 정면(얼굴에 눈이 보인다) → down
+//   6~11칸 = 옆모습. 눈이 머리 오른쪽에 붙어 있고 코/턱 돌출부도 오른쪽을 향한다 → 오른쪽을 보는 모습(right)
+//   12~17칸 = 뒷모습(눈이 없고 뒤통수만 보인다) → up
+//   18~23칸 = 6~11칸을 픽셀 단위로 좌우 반전한 것과 완전히 같다(diff 없음) → left
+const METRO_BASE = 'assets/metrocity/MetroCity';
+const SHEET_DIR_COL = { down: 0, right: 6, up: 12, left: 18 };
+// 기존 FRAMES 와 같은 4프레임 순서(서기, 걷기1, 서기, 걷기2). 6칸 중 0=서기, 1=걷기1, 4=걷기2(반대쪽 다리)를 쓴다.
+const SHEET_FRAME_OFFSET = [0, 1, 0, 4];
+
+function loadImage(relPath) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`metrocity 이미지 로드 실패: ${relPath}`));
+    img.src = encodeURI(`/${relPath}`);
+  });
+}
+
+let metroAssetsPromise = null;
+function loadMetroAssets() {
+  if (!metroAssetsPromise) {
+    metroAssetsPromise = Promise.all([
+      loadImage(`${METRO_BASE}/CharacterModel/Character Model.png`),
+      loadImage(`${METRO_BASE}/CharacterModel/Shadow.png`),
+      Promise.all([1, 2, 3, 4, 5, 6].map(n => loadImage(`${METRO_BASE}/Outfits/Outfit${n}.png`))),
+      loadImage(`${METRO_BASE}/Hair/Hairs.png`),
+    ]).then(([body, shadow, outfits, hair]) => ({ body, shadow, outfits, hair }));
+  }
+  return metroAssetsPromise;
+}
+
+// 역할마다 피부/옷/머리 모양/머리 색을 골라 방향별 4프레임(32x32)을 구워 돌려준다. 실패하면 던진다 - 호출부가 코드 캐릭터로 되돌린다.
+export async function bakeCharacterFromSheet({ skin = 0, outfit = 1, hair = 0, hairColor = '#3a2a1c' } = {}) {
+  const a = await loadMetroAssets();
+  const outfitImg = a.outfits[Math.max(1, Math.min(6, outfit)) - 1];
+  const baked = {};
+  for (const dir of Object.keys(SHEET_DIR_COL)) {
+    const dirCol = SHEET_DIR_COL[dir];
+    baked[dir] = SHEET_FRAME_OFFSET.map(off => {
+      const col = dirCol + off;
+      const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32;
+      const c = cv.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.drawImage(a.shadow, 0, 0); // 그림자
+      c.drawImage(a.body, col * 32, skin * 32, 32, 32, 0, 0, 32, 32); // 몸(피부 줄)
+      c.drawImage(outfitImg, col * 32, 0, 32, 32, 0, 0, 32, 32); // 옷
+      // 머리: 밝은 원본 위에 'multiply' 로 색을 입힌다(원본 음영이 살아남는다). 머리 모양 알파로 다시 잘라 바깥으로 번진 색을 없앤다.
+      const hairCv = document.createElement('canvas'); hairCv.width = 32; hairCv.height = 32;
+      const hc = hairCv.getContext('2d');
+      const hairRow = Math.max(0, Math.min(7, hair));
+      hc.drawImage(a.hair, col * 32, hairRow * 32, 32, 32, 0, 0, 32, 32);
+      hc.globalCompositeOperation = 'multiply';
+      hc.fillStyle = hairColor;
+      hc.fillRect(0, 0, 32, 32);
+      hc.globalCompositeOperation = 'destination-in';
+      hc.drawImage(a.hair, col * 32, hairRow * 32, 32, 32, 0, 0, 32, 32);
+      c.drawImage(hairCv, 0, 0);
+      return cv;
+    });
+  }
+  return baked;
+}
+
 // 타일셋: 16x16 타일을 코드로 그린다.
 export function bakeTiles(theme) {
   const T = theme;

@@ -1,6 +1,6 @@
 import { arrived } from './director.js';
 import { createRooms, dispatch, sweep } from './rooms.js';
-import { bakeCharacter, bakeTiles, THEMES } from './sprites.js';
+import { bakeCharacter, bakeCharacterFromSheet, bakeTiles, THEMES } from './sprites.js';
 import { updateMeters } from './meter.js';
 
 const config = await (await fetch('./config.json', { cache: 'no-cache' })).json();
@@ -42,7 +42,14 @@ const canvas = document.getElementById('map');
 const ctx = canvas.getContext('2d');
 const overlay = document.getElementById('overlay'); const view = document.getElementById('view');
 const tiles = bakeTiles(theme);
-const sprites = Object.fromEntries(Object.entries(config.characters).map(([id, c]) => [id, bakeCharacter(c)]));
+// characterStyle 이 metrocity 면 레이어 시트를 합성해 쓰고, 실패하거나 code 면 기존 코드 캐릭터로 돌아간다.
+// 시작 시 전부 구워질 때까지 기다린 뒤에야 아래 화면 로직이 돈다(모듈 최상위 await).
+const CHAR_STYLE = D.characterStyle === 'metrocity' ? 'metrocity' : 'code';
+const sprites = Object.fromEntries(await Promise.all(Object.entries(config.characters).map(async ([id, c]) => {
+  if (CHAR_STYLE !== 'metrocity') return [id, bakeCharacter(c)];
+  try { return [id, await bakeCharacterFromSheet(c.sprite)]; }
+  catch (e) { console.warn(`metrocity 캐릭터(${id}) 로딩 실패, 코드 캐릭터로 대체:`, e); return [id, bakeCharacter(c)]; }
+})));
 
 // 걸을 수 있는 칸: ., D, 러그. 그 외(벽, 유리, 화분, 정수기)는 지도에서 바로 막힌다.
 const WALK_CHARS = new Set(['.', 'D', 'u', 'r', 'b']);
@@ -287,14 +294,20 @@ function charDrawable(c, s, now) {
   const bob = typing ? (Math.floor(now / 180) % 2) : 0;
   const frame = c.path.length ? c.frame : 0;
   const px = Math.round(c.pos.x * TILE), py = Math.round(c.pos.y * TILE);
-  const out = [{ y: c.pos.y + 0.01, draw: () => { ctx.drawImage(tiles.shadow, px, py); ctx.drawImage(sprites[c.id][c.dir][frame], px, py - 6 - bob); } }];
+  // metrocity 는 32x32 프레임이라 타일 중심에 맞추려고 더 왼쪽/위로 당기고, 그림자도 프레임 안에 이미 구워져 있다.
+  const out = CHAR_STYLE === 'metrocity'
+    ? [{ y: c.pos.y + 0.01, draw: () => ctx.drawImage(sprites[c.id][c.dir][frame], px - 8, py - 14 - bob) }]
+    : [{ y: c.pos.y + 0.01, draw: () => { ctx.drawImage(tiles.shadow, px, py); ctx.drawImage(sprites[c.id][c.dir][frame], px, py - 6 - bob); } }];
   if (s.status === 'approval') out.push({ y: 99, draw: () => ctx.drawImage(tiles.stamp, px + 13, py - 12 + Math.round(Math.sin(now / 200))) });
   return out;
 }
+// metrocity 프레임은 머리 꼭대기가 코드 캐릭터보다 8px 더 위(py-14 vs py-6)라 이름표/말풍선도 그만큼 올린다.
+const NAME_Y = CHAR_STYLE === 'metrocity' ? 31 : 17;
+const BUBBLE_Y = CHAR_STYLE === 'metrocity' ? 32 : 18;
 function placeNameBubble(c, s) {
   const px = (c.pos.x + 0.5) * TILE * scale, py = c.pos.y * TILE * scale;
-  c.name.style.transform = `translate(${px}px, ${py - 17 * scale}px) translateX(-50%)`;
-  if (s.bubble) { c.bubble.style.display = ''; c.bubble.textContent = s.bubble.length > 28 ? s.bubble.slice(0, 27) + '…' : s.bubble; c.bubble.style.transform = `translate(${px}px, ${py - 18 * scale}px) translate(-50%, -100%)`; }
+  c.name.style.transform = `translate(${px}px, ${py - NAME_Y * scale}px) translateX(-50%)`;
+  if (s.bubble) { c.bubble.style.display = ''; c.bubble.textContent = s.bubble.length > 28 ? s.bubble.slice(0, 27) + '…' : s.bubble; c.bubble.style.transform = `translate(${px}px, ${py - BUBBLE_Y * scale}px) translate(-50%, -100%)`; }
   else c.bubble.style.display = 'none';
 }
 
