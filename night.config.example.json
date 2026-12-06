@@ -1,0 +1,21 @@
+{
+  "reportDir": "~/reports/codex-night",
+  "quotaStopPercent": 70,
+  "maxJobsPerNight": 6,
+  "jobTimeoutMinutes": 20,
+  "effort": "high",
+  "jobs": [
+    {
+      "name": "app-review",
+      "kind": "review",
+      "repo": "~/src/my-app",
+      "base": "origin/main"
+    },
+    {
+      "name": "app-scout",
+      "kind": "scout",
+      "repo": "~/src/my-app",
+      "everyDays": 7
+    }
+  ]
+}

@@ -98,6 +98,23 @@ bin/swe-run codex --spec .pm/spec-001.md --cwd <repo> --resume --message "<feedb
 
 It runs with the profile in `codex/swe.config.toml` (copy it to `~/.codex/swe.config.toml`). The profile drops the skill catalog, turns off reasoning summaries, and caps tool output, which makes the fixed prompt about 15% smaller than the default setup. The report has three parts: files changed, test results, and blockers. Session ids are kept in `.pm/sessions/` so you can resume.
 
+## Night runs
+
+`bin/night-run` spends leftover weekly Codex quota on read-only jobs: reviewing new commits and looking for work worth doing. Codex runs in the read-only sandbox, so it never changes a repo.
+
+```sh
+cp night.config.example.json night.config.json   # then list your jobs
+bin/night-run --dry-run           # show what would run today
+bin/night-run                     # run
+bin/night-run --only app-review   # run one job
+```
+
+- `review` jobs run only when the base branch has new commits since the last run. `scout` jobs run every `everyDays` days.
+- Nothing more runs once weekly quota use reaches `quotaStopPercent`. `maxJobsPerNight` and `jobTimeoutMinutes` cap the rest.
+- Reports go to `reportDir/<date>/<job>.md`, with a `summary.md` for the day. Scout findings pile up in `reportDir/candidates.md`, and the next scout run skips what is already there.
+- Per job you can set `limit` (how many findings), `effort`, `firstDays` (how far back the first review looks), `promptFile` (a custom scout prompt), and `webSearch`.
+- `night.config.json` and `night/` are ignored by git, so your job list stays local.
+
 ## macOS app
 
 `app/` wraps the page in a macOS window with a menu bar item, and starts the server for you. See [app/README.md](app/README.md).
