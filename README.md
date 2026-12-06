@@ -1,73 +1,122 @@
 # Agent Office
 
-Claude Code 가 일하는 동안 PM 과 개발자 캐릭터가 사무실에서 움직이는 화면이다. 위에서 내려다보는 도트 사무실이고, 캐릭터는 훅 이벤트로만 움직인다. 모델이 화면을 위해 토큰을 쓰는 일은 없다.
+A pixel-art office where your Claude Code sessions show up as people at work. The main session is the PM, subagents are engineers, Codex runs are the senior engineer, and you are the CEO who signs off on pull requests.
 
-## 구조
+![Agent Office demo](docs/demo.gif)
 
-```
-Claude Code 훅 ──▶ ~/.claude/office/events.jsonl ──▶ node 서버(SSE) ──▶ 브라우저 캔버스
-```
+The characters move only on Claude Code hook events. The model never spends a token on the screen.
 
-- `hooks/office_event.py`: 훅 입력을 한 줄 JSON 으로 바꿔 로그에 붙인다. 실패해도 세션을 막지 않는다.
-- `server/index.js`: 로그를 tail 해서 `/events` 로 흘리고 `web/` 을 서빙한다. 외부 의존성이 없다.
-- `web/js/director.js`: 설정의 규칙으로 이벤트를 캐릭터 상태로 바꾼다. 브라우저와 테스트가 같이 쓴다.
-- `web/js/sprites.js`: 캐릭터와 타일을 코드로 찍는다. 이미지 파일이 없다.
-- `web/js/rooms.js`: 세션마다 방 하나. 세션이 끝나거나 오래 조용하면 방을 닫는다.
-- `office.config.json`: 캐릭터 이름, 색, 자리와 이벤트별 반응 규칙.
-- `server/usage.js`, `web/js/meter.js`: 세션 기록 파일(`~/.claude/projects/*/<세션>.jsonl`)의 usage 로 방마다 현재 컨텍스트와 누적 출력을 보여준다. 80% 를 넘으면 비우기 배지.
-- `server/approvals.js`, `web/js/approvals.js`, `bin/office`: 결재함. PM 이 `office approval-request` 로 올린 건이 카드로 뜨고, 승인하면 서버가 `gh pr merge` 를 실행한다. 카드에는 증거 게이트(verify.py) 상태가 붙는다.
-- `bin/swe-run`: PM 이 어려운 작업을 Codex 에게 넘길 때 쓰는 래퍼. 스펙 파일 경로를 받아 보고 파일 경로만 돌려준다.
+[한국어 README](README.ko.md)
 
-## 실행
+## Try the demo
+
+Needs Node.js only. There is nothing to `npm install`.
 
 ```sh
-npm start            # http://localhost:8765
-open http://localhost:8765/?demo=1   # 훅 없이 시나리오 재생
-open http://localhost:8765/?demo=2   # 방 두 개
+npm start
+open "http://localhost:8765/?demo=1"   # one session, plays a scripted scenario
+open "http://localhost:8765/?demo=2"   # two sessions, two rooms
 ```
 
-데모는 예제 이벤트만 재생합니다. 실제 훅 이벤트, 결재 요청, 세션 사용량을 불러오지 않습니다.
+The demo plays example events only. It does not read your hook log, approvals, or session usage.
 
-Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방 이름은 세션의 작업 디렉터리 이름이다.
+## Connect it to Claude Code
 
-훅은 `~/.claude/settings.json` 에 `hooks/office_event.py` 를 SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, SubagentStop, Stop, Notification 여덟 이벤트에 등록한다.
+Add `hooks/office_event.py` to `~/.claude/settings.json` for eight events. Replace `/path/to/agent-office` with your checkout.
 
-## 캐릭터와 규칙 바꾸기
+```json
+{
+  "hooks": {
+    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "PreToolUse":       [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "SubagentStart":    [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "SubagentStop":     [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }],
+    "Notification":     [{ "hooks": [{ "type": "command", "command": "python3 /path/to/agent-office/hooks/office_event.py" }] }]
+  }
+}
+```
 
-`office.config.json` 만 고치고 페이지를 새로고침한다.
+Then run `npm start` and open http://localhost:8765. Each Claude Code session gets its own room, named after the session's working directory. A room closes when its session ends or stays quiet for 30 minutes, and up to four rooms are open at once.
 
-- `characters`: 이름, 옷 색, 머리 색, 책상 타일 좌표. 캐릭터는 책상 위 칸에 앉고 방문자는 그 오른쪽 두 칸에 선다.
-- `rules`: 위에서부터 조건이 모두 맞는 첫 규칙만 적용된다. `walk` 는 그 사람이 있는 곳으로 걸어가고, `then` 은 도착 뒤 상태, `back` 은 보고 뒤 자기 자리로 돌아온다.
-- `display`: 유휴 전환 시간, 보드와 이벤트 줄 수, 프레임 수, 방 상한과 방을 닫는 시간.
+The hook always exits 0, so a broken office never blocks a session.
 
-## PM 운영
+## How it works
 
-Claude Code 의 `pm-office` 스킬이 이 화면과 짝이다. 메인 세션은 PM 으로서 `.pm/spec-NNN.md` 를 쓰고, 일상 구현은 Sonnet 서브에이전트에게, 원인 분석과 어려운 작업은 아래 래퍼로 Codex 에게 맡긴다.
+```
+Claude Code hooks  >  ~/.claude/office/events.jsonl  >  node server (SSE)  >  browser canvas
+```
+
+```
+hooks/office_event.py   turns hook input into one JSON line and appends it to the log
+server/index.js         tails the log, streams it on /events, serves web/. No dependencies
+web/js/director.js      maps events to character states using the rules in the config
+web/js/rooms.js         one room per session, closed when the session ends or goes idle
+web/js/sprites.js       draws characters from the MetroCity sprite sheets and tiles in code
+server/usage.js         reads session transcripts for context size and output tokens
+office.config.json      characters, colors, desks, and the event rules
+```
+
+The meter in each room shows the current context and the output so far. Past 80% of the context limit it shows a badge to clear the session. The limit defaults to 1,000,000 tokens. For a 200k model, set `OFFICE_CONTEXT_LIMIT=200000`.
+
+Environment variables:
+
+```
+PORT                  server port, default 8765
+OFFICE_EVENTS         event log path, default ~/.claude/office/events.jsonl
+OFFICE_CONTEXT_LIMIT  context size for the meter, default 1000000
+```
+
+## Change the characters and rules
+
+Edit `office.config.json` and reload the page.
+
+- `characters`: name, outfit and hair colors, desk tile. A character sits on the tile above its desk, and a visitor stands two tiles to the right.
+- `rules`: the first rule whose conditions all match wins. `walk` sends the character to someone, `then` is the state on arrival, and `back` returns it to its desk after reporting.
+- `display`: idle timeout, board and event list lengths, frame rate, theme, and character style. `maxRooms` (default 4) and `roomQuietMin` (default 30) set the room limit and how long a quiet room stays open.
+
+## Approvals
+
+The approval inbox puts pull requests in front of the CEO.
 
 ```sh
-bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> [--effort high]
-bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> --resume --message "<피드백>"
+bin/office approval-request --repo <repo> --pr <PR URL> --title "<title>" --note "<what was checked>"
 ```
 
-래퍼는 `~/.codex/swe.config.toml` 프로필(`codex/swe.config.toml` 사본)을 얹어 돌린다. 스킬 카탈로그를 빼고, 추론 요약과 장황한 출력을 끄고, 도구 출력 상한을 둔다. 기본 설정보다 고정 프롬프트가 15% 작다.
+The request shows up as a card. Approve runs `gh pr merge <URL> --merge` in that repo, and reject records a reason. Both become office events, so the CEO and PM react on screen.
 
-보고는 바뀐 파일, 테스트 결과, 막힌 점 세 항목으로 고정된다. Codex 의 도구 호출은 시니어 캐릭터의 동작이 되고, 세션 id 는 `.pm/sessions/` 에 남아 이어서 지시할 수 있다.
+## Codex as the senior engineer
 
-## 결재
+`bin/swe-run` hands a spec file to Codex and returns only the path of its report. Codex tool calls become the senior engineer's actions.
 
 ```sh
-bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>"
+bin/swe-run codex --spec .pm/spec-001.md --cwd <repo> [--effort high]
+bin/swe-run codex --spec .pm/spec-001.md --cwd <repo> --resume --message "<feedback>"
 ```
 
-결재함 카드의 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려는 사유를 남긴다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
+It runs with the profile in `codex/swe.config.toml` (copy it to `~/.codex/swe.config.toml`). The profile drops the skill catalog, turns off reasoning summaries, and caps tool output, which makes the fixed prompt about 15% smaller than the default setup. The report has three parts: files changed, test results, and blockers. Session ids are kept in `.pm/sessions/` so you can resume.
 
-## 화면 비용
+## macOS app
 
-캔버스 352x256 을 정수 배로 키우고, 배경은 한 번만 그려 매 프레임 복사한다. 프레임은 30 으로 제한하고 탭이 숨겨지면 멈춘다. 캐릭터당 16 장의 16x20 프레임이 전부다.
-
-## 검증
+`app/` wraps the page in a macOS window with a menu bar item, and starts the server for you. See [app/README.md](app/README.md).
 
 ```sh
-npm test               # 규칙 해석 테스트
-./scripts/capture.sh   # 데모 화면을 .evidence/ 에 캡처
+./app/build.sh --run
 ```
+
+## Rendering cost
+
+The 576x288 canvas (36x18 tiles of 16 px) scales up by whole numbers. The background is drawn once and copied each frame. Rendering is capped at 30 frames per second and stops while the tab is hidden.
+
+## Tests
+
+```sh
+npm test               # rule, room, usage, and approval tests
+./scripts/capture.sh   # renders the demo headless and saves a screenshot to .evidence/
+```
+
+## License
+
+MIT. The character sprites are the [MetroCity Free Top Down Character Pack](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack) by JIK-A-4, released under CC0. See [assets/metrocity/LICENSE.md](assets/metrocity/LICENSE.md).
