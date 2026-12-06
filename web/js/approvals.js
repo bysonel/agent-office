@@ -1,3 +1,5 @@
+import { isDemoMode } from './view-mode.js';
+
 const container = document.getElementById('approvals');
 let loading = false;
 const busy = new Set();
@@ -59,5 +61,9 @@ async function refresh() {
     if (!container.children.length) container.textContent = error.message;
   } finally { loading = false; }
 }
-refresh();
-setInterval(refresh, 10000);
+if (isDemoMode()) {
+  container.replaceChildren(element('p', '데모에서는 실제 결재를 불러오지 않습니다.', 'ev'));
+} else {
+  refresh();
+  setInterval(refresh, 10000);
+}

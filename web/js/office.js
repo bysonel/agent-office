@@ -2,6 +2,10 @@ import { arrived } from './director.js';
 import { createRooms, dispatch, sweep } from './rooms.js';
 import { bakeCharacter, bakeCharacterFromSheet, bakeTiles, THEMES } from './sprites.js';
 import { updateMeters } from './meter.js';
+import { isDemoMode } from './view-mode.js';
+
+const params = new URLSearchParams(location.search);
+const demo = isDemoMode(params);
 
 const config = await (await fetch('./config.json', { cache: 'no-cache' })).json();
 const D = { idleAfterSec: 90, maxEvents: 10, fps: 30, theme: 'day', maxRooms: 4, roomQuietMin: 30, ...(config.display || {}) };
@@ -190,8 +194,11 @@ function assignDepts() {
   }
 }
 let scale = 3;
-function layout() { assignDepts(); resize(); updateMeters(depts.filter(d => d.room), scale); }
-setInterval(() => updateMeters(depts.filter(d => d.room), scale), 15000);
+function updateLiveMeters() {
+  if (!demo) return updateMeters(depts.filter(d => d.room), scale);
+}
+function layout() { assignDepts(); resize(); updateLiveMeters(); }
+if (!demo) setInterval(updateLiveMeters, 15000);
 function resize() {
   const stage = document.getElementById('stage');
   const fit = Math.min(stage.clientWidth / canvas.width, stage.clientHeight / canvas.height);
@@ -228,12 +235,11 @@ setInterval(() => { const before = rooms.list.length; sweep(rooms); if (rooms.li
 const rooms = createRooms(config, { max: D.maxRooms, quietMs: D.roomQuietMin * 60 * 1000 });
 
 // 이벤트 소스: SSE 또는 ?demo=1 시나리오(?demo=2 는 부서 두 개)
-const params = new URLSearchParams(location.search);
 if (params.has('app')) document.body.classList.add('app');
-if (params.has('demo')) {
+if (demo) {
   const S = params.get('demo') === '2' ? ['demo-a', 'demo-b'] : ['demo-a'];
   const script = [
-    [0, { event: 'SessionStart', cwd: '/Users/me/dev/agent-office' }],
+    [0, { event: 'SessionStart', cwd: '/examples/demo-office' }],
     [0, { event: 'UserPromptSubmit', detail: '업무 이력 문서의 해시·경로 가림 처리' }],
     [1500, { event: 'PreToolUse', tool: 'Write', detail: '.pm/spec-001.md' }],
     [3000, { event: 'PreToolUse', tool: 'Agent', detail: 'SWE: 가림 규칙 구현' }],
@@ -248,7 +254,7 @@ if (params.has('demo')) {
   hud.classList.add('live'); document.getElementById('hudtext').textContent = '데모 시나리오 재생 중';
   const t0 = performance.now(); let i = 0;
   const tick = () => {
-    while (i < script.length && performance.now() - t0 >= script[i][0]) { const [, e] = script[i++]; S.forEach((sid, k) => pushEvent({ ts: Date.now() / 1000, session: sid, ...e, cwd: k ? '/Users/me/dev/starply' : e.cwd })); }
+    while (i < script.length && performance.now() - t0 >= script[i][0]) { const [, e] = script[i++]; S.forEach((sid, k) => pushEvent({ ts: Date.now() / 1000, session: sid, ...e, cwd: k ? '/examples/demo-studio' : e.cwd })); }
     if (i < script.length) setTimeout(tick, 100);
   };
   tick();

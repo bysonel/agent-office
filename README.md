@@ -26,6 +26,8 @@ open http://localhost:8765/?demo=1   # 훅 없이 시나리오 재생
 open http://localhost:8765/?demo=2   # 방 두 개
 ```
 
+데모는 예제 이벤트만 재생합니다. 실제 훅 이벤트, 결재 요청, 세션 사용량을 불러오지 않습니다.
+
 Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방 이름은 세션의 작업 디렉터리 이름이다.
 
 훅은 `~/.claude/settings.json` 에 `hooks/office_event.py` 를 SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, SubagentStop, Stop, Notification 여덟 이벤트에 등록한다.
