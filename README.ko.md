@@ -55,6 +55,24 @@ bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> --resume --message "<피
 
 보고는 변경된 파일, 테스트 결과, 막힌 점 세 항목으로 고정된다. Codex 의 도구 호출은 시니어 캐릭터의 동작이 되고, 세션 id 는 `.pm/sessions/` 에 남아 이어서 지시할 수 있다.
 
+## 야간 실행
+
+`bin/night-run` 은 남는 Codex 주간 한도로 읽기 전용 작업을 실행한다. Codex 는 read-only 샌드박스로 실행되어 레포 파일을 수정하지 않는다.
+
+```sh
+cp night.config.example.json night.config.json   # 작업 목록 작성
+bin/night-run --dry-run            # 오늘 실행할 작업 확인
+bin/night-run                      # 실행
+bin/night-run --only app-review    # 한 작업만 실행
+```
+
+- 작업 목록은 `night.config.json` 의 `jobs` 다. 이 파일과 `night/` 폴더는 개인 설정이라 git 에 올리지 않는다.
+- `review` 는 지난 실행 뒤에 새 커밋이 있을 때만 리뷰하고, `scout` 는 `everyDays` 마다 일감 후보를 찾는다.
+- 주간 한도 사용률이 `quotaStopPercent` 이상이면 실행하지 않는다. 하루 작업 수는 `maxJobsPerNight`, 작업당 시간은 `jobTimeoutMinutes` 로 제한한다.
+- 보고서는 `reportDir/<날짜>/<작업>.md`, 그날 요약은 같은 폴더의 `summary.md` 다.
+- 일감 후보는 `reportDir/candidates.md` 에 누적되고, 다음 scout 는 이미 있는 후보를 제외한다.
+- 작업마다 `limit`(보고 건수), `effort`, `firstDays`(첫 리뷰가 거슬러 보는 일수), `promptFile`(scout 프롬프트 파일), `webSearch` 를 지정할 수 있다.
+
 ## 결재
 
 ```sh

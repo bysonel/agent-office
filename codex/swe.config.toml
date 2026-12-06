@@ -2,11 +2,8 @@
 # 목적: 매 왕복마다 다시 보내는 고정 컨텍스트를 줄이고, 추론·출력 토큰을 아낀다.
 
 # 스킬 카탈로그(약 11KB)를 프롬프트에서 뺀다. 구현 작업에는 필요 없다.
-[skills]
-include_instructions = false
-
-[skills.bundled]
-enabled = false
+skills.include_instructions = false
+skills.bundled.enabled = false
 
 # 추론 요약과 장황한 출력을 끈다. 추론 강도는 swe-run --effort 로 작업마다 정한다.
 model_reasoning_summary = "none"
