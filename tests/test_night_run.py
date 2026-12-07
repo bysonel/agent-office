@@ -1,4 +1,5 @@
-import importlib.machinery, importlib.util, json, os, subprocess, tempfile, time, unittest
+import importlib.machinery, importlib.util, json, os, subprocess, sys, tempfile, time, unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 loader = importlib.machinery.SourceFileLoader("night_run", os.path.join(HERE, "..", "bin", "night-run"))
@@ -80,6 +81,34 @@ class Range(unittest.TestCase):
         self.assertFalse(N.due(job, {"s": {"ran_at": now - 86400}}, now)[0])
         self.assertTrue(N.due(job, {"s": {"ran_at": now - 8 * 86400}}, now)[0])
         self.assertTrue(N.due(job, {}, now)[0])
+
+
+class RunCodex(unittest.TestCase):
+    def test_large_stderr_does_not_block_stdout_or_report(self):
+        with tempfile.TemporaryDirectory() as root:
+            report = os.path.join(root, "result.md")
+            real_popen = subprocess.Popen
+
+            def fake_codex(cmd, **kwargs):
+                script = (
+                    "import pathlib, sys; "
+                    "sys.stderr.write('x' * (1024 * 1024) + 'stderr-tail'); "
+                    "sys.stderr.flush(); "
+                    "pathlib.Path(sys.argv[1]).write_text('report'); "
+                    "print(sys.argv[2], flush=True)"
+                )
+                event = json.dumps({"type": "turn.completed", "usage": {"input_tokens": 42}})
+                return real_popen([sys.executable, "-c", script, report, event], **kwargs)
+
+            with patch.object(N.subprocess, "Popen", side_effect=fake_codex), patch.object(N, "emit") as emit:
+                ok, usage, err = N.run_codex(
+                    {"name": "sample", "repo": root}, "prompt", report, {"jobTimeoutMinutes": 0.05}
+                )
+
+            self.assertTrue(ok)
+            self.assertEqual(usage, {"input_tokens": 42})
+            self.assertEqual(err, "x" * (800 - len("stderr-tail")) + "stderr-tail")
+            self.assertEqual(emit.call_args.args[0]["exit"], 0)
 
 
 if __name__ == "__main__":
