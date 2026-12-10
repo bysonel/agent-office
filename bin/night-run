@@ -365,6 +365,9 @@ def judge(wt, base_sha, job, cfg):
     for a, d, path in tests:
         if d and git_ok(wt, "cat-file", "-e", f"{base_sha}:{path}")[0]:
             return False, f"기존 테스트 줄 삭제 또는 변경({path})", ev
+    # 새 파일만 추가하면 그 파일을 지웠을 때 import 오류로 실패해 재현처럼 보인다. 기존 코드 수정이 있어야 한다.
+    if not any(r not in tests and git_ok(wt, "cat-file", "-e", f"{base_sha}:{r[2]}")[0] for r in rows):
+        return False, "기존 코드 변경 없음(새 파일만 추가)", ev
     ok, out = git_ok(wt, "commit", "-q", "-m", job.get("_title", "night-run fix"))
     if not ok:
         return False, f"커밋 실패: {out[-200:]}", ev
@@ -546,8 +549,14 @@ def main():
             known = known_titles(cand_path)
             template = SCOUT
             if job.get("promptFile"):
-                with open(os.path.join(ROOT, job["promptFile"]), encoding="utf-8") as f:
-                    template = f.read()
+                # 상대 경로는 설정 파일이 있는 폴더 기준이다. 예약 실행은 다른 체크아웃의 설정을 가리킬 수 있다.
+                prompt_path = os.path.join(os.path.dirname(os.path.abspath(a.config)), os.path.expanduser(job["promptFile"]))
+                try:
+                    with open(prompt_path, encoding="utf-8") as f:
+                        template = f.read()
+                except OSError as e:
+                    lines.append(f"- {job['name']}: 실패. 프롬프트 파일을 읽지 못했습니다({prompt_path}, {e.strerror})")
+                    continue
             prompt = template.format(limit=job.get("limit", 5), known="\n".join(f"- {t}" for t in known) or "- 없음")
             label = "일감 찾기"
         if a.dry_run:

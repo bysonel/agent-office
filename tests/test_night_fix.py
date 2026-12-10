@@ -166,6 +166,18 @@ class FixEndToEnd(unittest.TestCase):
         self.e.run({"calc.py": FIXED, "tests/test_calc.py": weakened + NEW_TEST.split("\n\n\n", 1)[1]})
         self.assertIn("기존 테스트 줄 삭제 또는 변경", self.e.fix_report())
 
+    def test_new_module_only_is_rejected(self):
+        # 결함은 그대로 두고 새 모듈과 그 모듈을 부르는 테스트만 추가한 경우
+        self.e.run({"calc2.py": FIXED, "tests/test_add.py": NEW_TEST.replace("from calc import", "from calc2 import")})
+        self.assertIn("기존 코드 변경 없음", self.e.fix_report())
+        self.assertEqual(self.fix_branches(), [])
+
+    def test_missing_prompt_file_fails_one_job_only(self):
+        scout = {"name": "app-scout", "kind": "scout", "repo": self.e.repo, "promptFile": "night/missing.txt"}
+        r = self.e.run({}, extra_jobs=[scout], only="app-scout")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("app-scout: 실패. 프롬프트 파일을 읽지 못했습니다", r.stdout)
+
     def test_fix_without_test_is_rejected(self):
         self.e.run({"calc.py": FIXED})
         self.assertIn("회귀 테스트 없음", self.e.fix_report())

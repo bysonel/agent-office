@@ -65,7 +65,7 @@ bin/night-run --dry-run                  # 오늘 실행할 작업 확인
 bin/night-run                            # 실행
 bin/night-run --only app-review          # 한 작업만 실행
 bin/night-run-schedule print             # launchd plist 확인
-bin/night-run-schedule install 02:00     # 매일 02:00 실행 등록
+bin/night-run-schedule install 02:00 ~/night.config.json   # 매일 02:00 실행 등록(설정 파일 생략 시 이 체크아웃의 night.config.json)
 bin/night-run-schedule uninstall         # 등록 해제
 ```
 
@@ -77,7 +77,7 @@ bin/night-run-schedule uninstall         # 등록 해제
 - 주간 한도 사용률이 `quotaStopPercent` 이상이면 실행하지 않는다. 하루 Codex 실행 수는 `maxJobsPerNight`, 실행당 시간은 `jobTimeoutMinutes` 로 제한한다.
 - 보고서는 `reportDir/<날짜>/<작업>.md`, 그날 요약은 같은 폴더의 `summary.md` 다.
 - 일감 후보는 `reportDir/candidates.md` 에 누적되고, 다음 scout 는 이미 있는 후보를 제외한다.
-- 작업마다 `limit`(보고 건수), `effort`, `firstDays`(첫 리뷰가 거슬러 보는 일수), `promptFile`(scout 프롬프트 파일), `webSearch` 를 지정할 수 있다.
+- 작업마다 `limit`(보고 건수), `effort`, `firstDays`(첫 리뷰가 거슬러 보는 일수), `promptFile`(scout 프롬프트 파일, 상대 경로는 설정 파일 폴더 기준), `webSearch` 를 지정할 수 있다.
 
 ### 결함 수정 판정
 
@@ -85,6 +85,7 @@ bin/night-run-schedule uninstall         # 등록 해제
 
 - 변경 파일 수 `maxFiles`(기본 8), 변경 줄 수 `maxLines`(기본 400) 이하
 - `testPaths` 에 해당하는 테스트 파일 변경 포함
+- base 에 있던 테스트 외 파일 수정 포함(새 파일만 추가한 수정은 탈락)
 - base 에 있던 테스트 파일의 줄 삭제나 변경 없음
 - 설정의 `test` 명령이 수정 뒤 통과
 - 테스트를 제외한 수정만 base 로 되돌린 새 워크트리에서 같은 명령이 실패

@@ -108,7 +108,7 @@ bin/night-run --dry-run                 # show what would run today
 bin/night-run                           # run
 bin/night-run --only app-review         # run one job
 bin/night-run-schedule print            # show the launchd plist
-bin/night-run-schedule install 02:00    # run every day at 02:00
+bin/night-run-schedule install 02:00 ~/night.config.json   # run daily at 02:00 (config defaults to this checkout's night.config.json)
 bin/night-run-schedule uninstall        # remove the schedule
 ```
 
@@ -118,7 +118,7 @@ bin/night-run-schedule uninstall        # remove the schedule
 - `fix` jobs take up to `limit` defects from the latest report of the review job named in `from`. A defect is tried once.
 - Nothing more runs once weekly quota use reaches `quotaStopPercent`. `maxJobsPerNight` caps Codex runs per night and `jobTimeoutMinutes` caps each run.
 - Reports go to `reportDir/<date>/<job>.md`, with a `summary.md` for the day. Scout findings pile up in `reportDir/candidates.md`, and the next scout run skips what is already there.
-- Per job you can set `limit` (how many findings), `effort`, `firstDays` (how far back the first review looks), `promptFile` (a custom scout prompt), and `webSearch`.
+- Per job you can set `limit` (how many findings), `effort`, `firstDays` (how far back the first review looks), `promptFile` (a custom scout prompt, relative to the config file's folder), and `webSearch`.
 - `night.config.json` and `night/` are ignored by git, so your job list stays local.
 
 ### How a fix is judged
@@ -127,6 +127,7 @@ night-run decides whether a fix is real. It does not take Codex's word for it. A
 
 - at most `maxFiles` files (default 8) and `maxLines` changed lines (default 400)
 - it touches at least one test file matching `testPaths`
+- it modifies at least one non-test file that already exists on the base (a fix that only adds new files is rejected)
 - no line of a test file that already exists on the base is removed or changed
 - the configured `test` command passes on the fix
 - the same command fails in a fresh worktree where every non-test change is reverted to the base
