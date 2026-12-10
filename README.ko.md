@@ -57,21 +57,51 @@ bin/swe-run codex --spec .pm/spec-001.md --cwd <레포> --resume --message "<피
 
 ## 야간 실행
 
-`bin/night-run` 은 남는 Codex 주간 한도로 읽기 전용 작업을 실행한다. Codex 는 read-only 샌드박스로 실행되어 레포 파일을 수정하지 않는다.
+`bin/night-run` 은 남는 Codex 주간 한도로 리뷰, 재검증, 일감 찾기, 결함 수정을 실행한다. 수정 작업(`fix`)만 별도 워크트리에서 파일을 수정하고, 나머지는 read-only 샌드박스로 실행한다.
 
 ```sh
 cp night.config.example.json night.config.json   # 작업 목록 작성
-bin/night-run --dry-run            # 오늘 실행할 작업 확인
-bin/night-run                      # 실행
-bin/night-run --only app-review    # 한 작업만 실행
+bin/night-run --dry-run                  # 오늘 실행할 작업 확인
+bin/night-run                            # 실행
+bin/night-run --only app-review          # 한 작업만 실행
+bin/night-run-schedule print             # launchd plist 확인
+bin/night-run-schedule install 02:00     # 매일 02:00 실행 등록
+bin/night-run-schedule uninstall         # 등록 해제
 ```
 
 - 작업 목록은 `night.config.json` 의 `jobs` 다. 이 파일과 `night/` 폴더는 개인 설정이라 git 에 올리지 않는다.
-- `review` 는 지난 실행 뒤에 새 커밋이 있을 때만 리뷰하고, `scout` 는 `everyDays` 마다 일감 후보를 찾는다.
-- 주간 한도 사용률이 `quotaStopPercent` 이상이면 실행하지 않는다. 하루 작업 수는 `maxJobsPerNight`, 작업당 시간은 `jobTimeoutMinutes` 로 제한한다.
+- `review` 는 지난 실행 뒤에 base 에 새 커밋이 있을 때만 리뷰한다. 실행 전에 base 의 원격을 fetch 한다.
+- `reverify` 는 최근 `sinceHours` 시간 안에 커밋됐고 base 에 합쳐지지 않은 브랜치를 다시 검증한다. 브랜치를 체크아웃하지 않아 테스트는 실행하지 않는다.
+- `scout` 는 `everyDays` 마다 일감 후보를 찾는다.
+- `fix` 는 `from` 에 지정한 review 의 최근 보고서에서 결함을 `limit` 건 선택해 고친다. 같은 결함은 다시 시도하지 않는다.
+- 주간 한도 사용률이 `quotaStopPercent` 이상이면 실행하지 않는다. 하루 Codex 실행 수는 `maxJobsPerNight`, 실행당 시간은 `jobTimeoutMinutes` 로 제한한다.
 - 보고서는 `reportDir/<날짜>/<작업>.md`, 그날 요약은 같은 폴더의 `summary.md` 다.
 - 일감 후보는 `reportDir/candidates.md` 에 누적되고, 다음 scout 는 이미 있는 후보를 제외한다.
 - 작업마다 `limit`(보고 건수), `effort`, `firstDays`(첫 리뷰가 거슬러 보는 일수), `promptFile`(scout 프롬프트 파일), `webSearch` 를 지정할 수 있다.
+
+### 결함 수정 판정
+
+`fix` 의 수정 여부는 Codex 보고가 아니라 night-run 이 판정한다. 아래 조건을 모두 만족해야 통과한다.
+
+- 변경 파일 수 `maxFiles`(기본 8), 변경 줄 수 `maxLines`(기본 400) 이하
+- `testPaths` 에 해당하는 테스트 파일 변경 포함
+- base 에 있던 테스트 파일의 줄 삭제나 변경 없음
+- 설정의 `test` 명령이 수정 뒤 통과
+- 테스트를 제외한 수정만 base 로 되돌린 새 워크트리에서 같은 명령이 실패
+
+테스트 명령은 `codex sandbox` 안에서 실행한다. 쓰기는 워크트리와 임시 폴더만 허용하고 네트워크는 차단한다. `testSandbox` 를 false 로 설정하면 샌드박스 없이 실행한다.
+
+통과한 수정은 `deliver` 설정으로 전달한다.
+
+```text
+report   fix/night-<작업>-<날짜>-<번호> 로컬 브랜치만 생성(기본값)
+push     같은 브랜치를 base 의 원격에 push
+pr       push 뒤 gh pr create 로 PR 을 만들고 결재함에 등록
+```
+
+`fix/night-` 로 시작하지 않거나 `protectedBranches` 정규식에 걸리는 브랜치는 push 하지 않는다. force push 는 사용하지 않는다. 판정 결과와 테스트 출력은 보고서에, 변경 내용은 같은 폴더의 `<작업>-<번호>.diff` 에 남는다. 탈락한 수정의 브랜치는 삭제한다.
+
+launchd 는 로그인 셸의 PATH 를 사용하지 않는다. `night-run-schedule` 은 등록 시점의 codex, gh, git, python3 경로를 plist 에 기록한다. 실행 로그는 `~/Library/Logs/agent-office-night-run.log` 다.
 
 ## 결재
 

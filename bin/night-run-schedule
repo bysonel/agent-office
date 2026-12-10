@@ -1,0 +1,98 @@
+#!/bin/bash
+# night-run 을 매일 정해진 시각에 실행하는 launchd 작업을 관리한다.
+#
+#   night-run-schedule print [HH:MM]       plist 내용만 출력
+#   night-run-schedule install [HH:MM]     ~/Library/LaunchAgents 에 등록(기본 02:00)
+#   night-run-schedule uninstall           등록 해제
+#
+# launchd 는 로그인 셸의 PATH 를 사용하지 않는다. 등록 시점의 codex, gh, git, python3 경로를 plist 에 기록한다.
+set -euo pipefail
+
+LABEL="com.agent-office.night-run"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LOGFILE="$HOME/Library/Logs/agent-office-night-run.log"
+cmd="${1:-print}"
+at="${2:-02:00}"
+
+if ! [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
+  echo "시각은 HH:MM 형식이어야 합니다: $at" >&2
+  exit 2
+fi
+hour=$((10#${at%%:*}))
+minute=$((10#${at##*:}))
+
+tool_path() {
+  local dirs="" d t found
+  for t in codex gh git python3; do
+    if ! found="$(command -v "$t")"; then
+      echo "$t 명령을 찾지 못했습니다. PATH 를 확인하세요." >&2
+      exit 1
+    fi
+    d="$(dirname "$found")"
+    case ":$dirs:" in *":$d:"*) ;; *) dirs="${dirs:+$dirs:}$d" ;; esac
+  done
+  case ":$dirs:" in *":/usr/bin:"*) ;; *) dirs="$dirs:/usr/bin" ;; esac
+  case ":$dirs:" in *":/bin:"*) ;; *) dirs="$dirs:/bin" ;; esac
+  echo "$dirs"
+}
+
+plist() {
+  local python path
+  python="$(command -v python3)"
+  path="$(tool_path)"
+  cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$python</string>
+    <string>$ROOT/bin/night-run</string>
+  </array>
+  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>$path</string>
+    <key>HOME</key><string>$HOME</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>$hour</integer>
+    <key>Minute</key><integer>$minute</integer>
+  </dict>
+  <key>StandardOutPath</key><string>$LOGFILE</string>
+  <key>StandardErrorPath</key><string>$LOGFILE</string>
+</dict>
+</plist>
+EOF
+}
+
+case "$cmd" in
+  print)
+    plist
+    ;;
+  install)
+    if [ ! -f "$ROOT/night.config.json" ]; then
+      echo "작업 목록이 없습니다. $ROOT/night.config.json 을 먼저 작성하세요." >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOGFILE")"
+    plist > "$PLIST"
+    plutil -lint "$PLIST" >/dev/null
+    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    echo "등록 완료: 매일 $at 실행, 로그 $LOGFILE"
+    ;;
+  uninstall)
+    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    rm -f "$PLIST"
+    echo "등록 해제 완료"
+    ;;
+  *)
+    echo "사용법: night-run-schedule print|install|uninstall [HH:MM]" >&2
+    exit 2
+    ;;
+esac

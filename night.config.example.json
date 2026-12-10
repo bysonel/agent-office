@@ -16,6 +16,26 @@
       "kind": "scout",
       "repo": "~/src/my-app",
       "everyDays": 7
+    },
+    {
+      "name": "app-reverify",
+      "kind": "reverify",
+      "repo": "~/src/my-app",
+      "base": "origin/main",
+      "sinceHours": 24
+    },
+    {
+      "name": "app-fix",
+      "kind": "fix",
+      "repo": "~/src/my-app",
+      "base": "origin/main",
+      "from": "app-review",
+      "test": "npm test",
+      "testPaths": [
+        "tests/"
+      ],
+      "deliver": "report",
+      "limit": 1
     }
   ]
 }

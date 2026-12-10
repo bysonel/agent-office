@@ -100,20 +100,50 @@ It runs with the profile in `codex/swe.config.toml` (copy it to `~/.codex/swe.co
 
 ## Night runs
 
-`bin/night-run` spends leftover weekly Codex quota on read-only jobs: reviewing new commits and looking for work worth doing. Codex runs in the read-only sandbox, so it never changes a repo.
+`bin/night-run` spends leftover weekly Codex quota on night jobs: reviewing new commits, re-checking recent work branches, looking for work worth doing, and fixing defects that a review found. Only `fix` jobs change files, and they do it in a separate worktree. Every other job runs Codex in the read-only sandbox.
 
 ```sh
 cp night.config.example.json night.config.json   # then list your jobs
-bin/night-run --dry-run           # show what would run today
-bin/night-run                     # run
-bin/night-run --only app-review   # run one job
+bin/night-run --dry-run                 # show what would run today
+bin/night-run                           # run
+bin/night-run --only app-review         # run one job
+bin/night-run-schedule print            # show the launchd plist
+bin/night-run-schedule install 02:00    # run every day at 02:00
+bin/night-run-schedule uninstall        # remove the schedule
 ```
 
-- `review` jobs run only when the base branch has new commits since the last run. `scout` jobs run every `everyDays` days.
-- Nothing more runs once weekly quota use reaches `quotaStopPercent`. `maxJobsPerNight` and `jobTimeoutMinutes` cap the rest.
+- `review` jobs fetch the base branch's remote, then run only when the base has new commits since the last run.
+- `reverify` jobs re-check branches that got commits in the last `sinceHours` hours and are not merged into the base yet. Branches are not checked out, so no tests run.
+- `scout` jobs run every `everyDays` days.
+- `fix` jobs take up to `limit` defects from the latest report of the review job named in `from`. A defect is tried once.
+- Nothing more runs once weekly quota use reaches `quotaStopPercent`. `maxJobsPerNight` caps Codex runs per night and `jobTimeoutMinutes` caps each run.
 - Reports go to `reportDir/<date>/<job>.md`, with a `summary.md` for the day. Scout findings pile up in `reportDir/candidates.md`, and the next scout run skips what is already there.
 - Per job you can set `limit` (how many findings), `effort`, `firstDays` (how far back the first review looks), `promptFile` (a custom scout prompt), and `webSearch`.
 - `night.config.json` and `night/` are ignored by git, so your job list stays local.
+
+### How a fix is judged
+
+night-run decides whether a fix is real. It does not take Codex's word for it. A fix passes only if all of these hold:
+
+- at most `maxFiles` files (default 8) and `maxLines` changed lines (default 400)
+- it touches at least one test file matching `testPaths`
+- no line of a test file that already exists on the base is removed or changed
+- the configured `test` command passes on the fix
+- the same command fails in a fresh worktree where every non-test change is reverted to the base
+
+Test commands run inside `codex sandbox`, which allows writes only to the worktree and temp folders and blocks the network. Set `testSandbox` to false to run them without it.
+
+A passing fix is delivered according to `deliver`:
+
+```text
+report   keep a local fix/night-<job>-<date>-<n> branch (default)
+push     push that branch to the base's remote
+pr       push, open a PR with gh pr create, and add it to the approval inbox
+```
+
+Branches that do not start with `fix/night-` or that match the `protectedBranches` regex are never pushed, and nothing is force pushed. The report keeps the verdict and test output, and the diff goes to `<job>-<n>.diff` next to it. Branches of rejected fixes are deleted.
+
+launchd does not use your login shell's PATH, so `night-run-schedule` writes the codex, gh, git and python3 paths it finds at install time into the plist. The log is `~/Library/Logs/agent-office-night-run.log`.
 
 ## macOS app
 
