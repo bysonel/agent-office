@@ -1,19 +1,29 @@
 #!/usr/bin/env python3
-"""야간 실행기. 남는 Codex 주간 한도로 읽기 전용 작업(코드 리뷰, 일감 찾기)을 실행한다.
+"""야간 실행기. 남는 Codex 주간 한도로 리뷰, 재검증, 일감 찾기, 결함 수정을 실행한다.
 
   night-run [--dry-run] [--only JOB] [--config FILE]
 
-- 작업 목록은 night.config.json 의 jobs 다. 종류는 review(새 커밋 리뷰)와 scout(일감 후보 찾기) 두 가지다.
-- Codex 는 항상 read-only 샌드박스로 실행한다. 레포 파일을 수정하지 않는다.
+- 작업 목록은 night.config.json 의 jobs 다. 종류는 review, reverify, scout, fix 네 가지다.
+- review, reverify, scout 는 Codex 를 read-only 샌드박스로 실행한다. 레포 파일을 수정하지 않는다.
+- fix 는 review 보고서의 결함 하나를 별도 워크트리에서 고친다. 수정 여부는 Codex 보고가 아니라
+  night-run 이 직접 판정한다(설정의 테스트 명령이 고친 뒤 통과하고, 고친 코드만 되돌리면 실패해야 한다).
+- 판정을 통과한 수정은 deliver 설정에 따라 로컬 브랜치(report), 원격 브랜치(push), PR(pr)로 전달한다.
 - 주간 한도 사용률이 quotaStopPercent 이상이면 그날은 실행하지 않는다.
-- review 는 지난 실행 뒤에 새 커밋이 있을 때만, scout 는 everyDays 가 지났을 때만 실행한다.
 - 보고서는 reportDir/<날짜>/<작업>.md, 일감 후보는 reportDir/candidates.md 에 저장한다.
 """
-import argparse, datetime as dt, glob, json, os, re, subprocess, sys, threading, time
+import argparse, datetime as dt, fnmatch, glob, json, os, re, shutil, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG = os.path.expanduser(os.environ.get("OFFICE_EVENTS", "~/.claude/office/events.jsonl"))
 SESSIONS = os.path.expanduser("~/.codex/sessions")
+FIX_PREFIX = "fix/night-"
+DEFAULT_PROTECTED = r"^(main|master|develop|release([/-].*)?)$"
+FIX_SCHEMA = {
+    "type": "object",
+    "properties": {"summary": {"type": "string"}, "blockers": {"type": "string"}},
+    "required": ["summary", "blockers"],
+    "additionalProperties": False,
+}
 
 REVIEW = """너는 이 레포의 시니어 리뷰어다. 커밋 범위 {old}..{new} ({base} 기준, 커밋 {count}개)를 리뷰하라.
 
@@ -34,6 +44,30 @@ REVIEW = """너는 이 레포의 시니어 리뷰어다. 커밋 범위 {old}..{n
 - 수정 방향: 한두 줄
 """
 
+REVERIFY = """너는 이 레포의 시니어 리뷰어다. 아래 작업 브랜치는 최근 {hours}시간 안에 커밋된 작업이다.
+각 브랜치가 커밋 메시지에 적힌 일을 실제로 해냈는지 다시 검증하라.
+
+브랜치({base} 와 갈라진 지점부터 브랜치 끝까지)
+{branches}
+
+규칙
+- 파일을 수정하지 않는다. 브랜치를 체크아웃하지 않는다. 읽기와 git log, git diff, git show 만 사용한다.
+- 커밋 메시지의 주장마다 코드 경로를 따라가 실제로 그렇게 동작하는지 확인한다. 통과 근거보다 결함을 먼저 찾는다.
+- 테스트를 실행하지 못하므로 실행해야만 알 수 있는 것은 "미확인"으로 표시한다.
+- 실제로 잘못 동작하는 결함과, 커밋 메시지에는 있지만 코드에 없는 작업만 보고한다. 취향, 이름, 서식 지적은 제외한다.
+- 심각한 순서로 최대 {limit}건. 없으면 "결함 없음" 한 줄로 끝낸다.
+
+보고 형식(한국어, 마크다운)
+## 요약
+한두 줄.
+## 결함
+### 1. <브랜치>: <한 줄 제목> (심각도 높음, 중간, 낮음 중 하나)
+- 위치: 파일:줄, 커밋 해시
+- 커밋 메시지의 주장: 한 줄
+- 실제 동작: 어떤 입력이나 상태에서 어떤 결과가 나오는지
+- 근거: 확인한 코드 경로
+"""
+
 SCOUT = """너는 이 레포의 시니어 개발자다. 사람이 시키지 않아도 해 두면 좋은 일감 후보를 찾아라.
 
 규칙
@@ -52,6 +86,23 @@ SCOUT = """너는 이 레포의 시니어 개발자다. 사람이 시키지 않�
 
 이미 있는 후보
 {known}
+"""
+
+FIX = """너는 이 레포의 시니어 개발자다. 아래 결함 하나를 고쳐라.
+
+규칙
+- 먼저 이 결함을 재현하는 회귀 테스트를 추가한다. 테스트 파일은 {test_paths} 에 해당하는 경로에 둔다.
+  고치기 전 코드에서 이 테스트는 실패해야 한다.
+- 그다음 결함을 고친다. 결함과 무관한 파일은 수정하지 않는다.
+- 기존 테스트 파일의 줄은 삭제하거나 변경하지 않는다. 새 테스트는 새 파일이나 기존 파일 끝에 추가한다.
+- 전체 테스트 명령 `{test}` 를 실행해 통과를 확인한다.
+- 커밋, 푸시, 브랜치 변경은 하지 않는다.
+- 재현 테스트를 만들 수 없거나 설계 판단이 필요하면 아무 파일도 수정하지 않고 blockers 에 이유를 적는다.
+
+보고는 JSON 두 항목만: summary(무엇을 고쳤는지 한 줄), blockers(없으면 "없음").
+
+결함(출처: {source})
+{defect}
 """
 
 
@@ -109,6 +160,27 @@ def git(repo, *args):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def git_ok(repo, *args):
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def remote_of(repo, base):
+    """base 가 '<원격>/<브랜치>' 꼴이고 그 원격이 있으면 원격 이름, 아니면 None."""
+    if "/" not in base:
+        return None
+    name = base.split("/", 1)[0]
+    return name if name in git(repo, "remote").split() else None
+
+
+def fetch(repo, base):
+    """base 의 원격을 갱신한다. 예약 실행에는 원격 참조를 갱신하는 다른 주체가 없다."""
+    remote = remote_of(repo, base)
+    if not remote:
+        return True, ""
+    return git_ok(repo, "fetch", "--quiet", "--prune", remote)
+
+
 def review_range(repo, base, last_sha, first_days):
     """리뷰할 (이전 커밋, 새 커밋, 개수). 새 커밋이 없으면 None."""
     new = git(repo, "rev-parse", base)
@@ -129,14 +201,71 @@ def review_range(repo, base, last_sha, first_days):
     return old, new, int(count)
 
 
+def recent_branches(repo, base, hours, seen, now, limit=5):
+    """최근 hours 시간 안에 커밋됐고 base 에 아직 합쳐지지 않은 브랜치 [(이름, 끝 커밋)]."""
+    remote = remote_of(repo, base)
+    refs = ["refs/heads"] + ([f"refs/remotes/{remote}"] if remote else [])
+    out = git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short) %(objectname) %(committerdate:unix)", *refs)
+    base_sha = git(repo, "rev-parse", base)
+    picked, tips = [], set()
+    for line in out.splitlines():
+        try:
+            name, sha, stamp = line.split()
+        except ValueError:
+            continue
+        if name.endswith("/HEAD") or name == base or FIX_PREFIX in name or sha == base_sha or sha in tips or sha in seen:
+            continue
+        if now - int(stamp) > hours * 3600:
+            continue
+        if base_sha and subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", sha, base_sha]).returncode == 0:
+            continue
+        tips.add(sha)
+        picked.append((name, sha))
+        if len(picked) >= limit:
+            break
+    return picked
+
+
+def defects(path):
+    """review 보고서의 결함 목록 [(제목, 본문)]. '### N. 제목' 단위로 자른다."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return []
+    m = re.search(r"^## 결함\s*$", text, re.M)
+    if not m:
+        return []
+    part = re.split(r"^## (?!#)", text[m.end():], maxsplit=1, flags=re.M)[0]
+    out = []
+    for block in re.split(r"^(?=### )", part, flags=re.M):
+        if not block.startswith("### "):
+            continue
+        title = block.splitlines()[0][4:].strip()
+        out.append((title, block.strip()))
+    return out
+
+
 def due(job, state, now):
-    """오늘 실행할 작업인지와 사유."""
+    """오늘 실행할 작업인지와 사유 또는 실행 정보."""
     st = state.get(job["name"], {})
-    if job["kind"] == "scout":
+    kind = job["kind"]
+    if kind == "scout":
         every = job.get("everyDays", 7) * 86400
         if now - st.get("ran_at", 0) < every - 3600:
             return False, "주기 전"
         return True, ""
+    if kind == "reverify":
+        picked = recent_branches(expand(job["repo"]), job["base"], job.get("sinceHours", 24), set(st.get("tips", [])), now,
+                                 job.get("maxBranches", 5))
+        return (True, picked) if picked else (False, "최근 작업 브랜치 없음")
+    if kind == "fix":
+        src = state.get(job.get("from", ""), {}).get("report")
+        if not src:
+            return False, "원본 리뷰 보고서 없음"
+        tried = set(st.get("tried", []))
+        todo = [(t, b) for t, b in defects(src) if f"{src}#{t}" not in tried]
+        return (True, (src, todo)) if todo else (False, "새 결함 없음")
     rng = review_range(expand(job["repo"]), job["base"], st.get("sha"), job.get("firstDays", 7))
     if not rng:
         return False, "새 커밋 없음"
@@ -151,10 +280,11 @@ def known_titles(path):
         return []
 
 
-def run_codex(job, prompt, report, cfg):
-    repo = expand(job["repo"])
+def run_codex(job, prompt, report, cfg, cwd=None, sandbox="read-only", schema=None):
+    repo = cwd or expand(job["repo"])
     search = ["-c", "web_search=\"live\""] if job.get("webSearch") else []
-    cmd = ["codex", "exec", "--json", "-C", repo, "--sandbox", "read-only", "--skip-git-repo-check", *search,
+    extra = ["--output-schema", schema] if schema else []
+    cmd = ["codex", "exec", "--json", "-C", repo, "--sandbox", sandbox, "--skip-git-repo-check", *search, *extra,
            "-c", f"model_reasoning_effort={job.get('effort', cfg.get('effort', 'high'))}", "-o", report, prompt]
     emit({"event": "CodexStart", "spec": job["name"], "detail": job["name"]})
     usage = {}
@@ -195,6 +325,159 @@ def run_codex(job, prompt, report, cfg):
     return ok, usage, err
 
 
+def is_test_path(path, patterns):
+    for p in patterns:
+        if p.endswith("/") and (path.startswith(p) or f"/{p}" in f"/{path}"):
+            return True
+        if fnmatch.fnmatch(path, p) or fnmatch.fnmatch(os.path.basename(path), p):
+            return True
+    return False
+
+
+def run_test(wt, job, cfg):
+    """설정의 테스트 명령을 워크트리에서 실행한다. 모델이 작성한 테스트라 기본은 Codex 샌드박스(쓰기는 워크트리와 임시 폴더, 네트워크 차단) 안에서 실행한다."""
+    shell = ["/bin/bash", "-c", job["test"]]
+    cmd = ["codex", "sandbox", "-c", "sandbox_mode=workspace-write", "--", *shell] if job.get("testSandbox", cfg.get("testSandbox", True)) else shell
+    try:
+        r = subprocess.run(cmd, cwd=wt, capture_output=True, text=True, errors="replace",
+                           timeout=job.get("testTimeoutMinutes", 10) * 60, stdin=subprocess.DEVNULL)
+        return r.returncode, (r.stdout + r.stderr)[-1500:]
+    except subprocess.TimeoutExpired:
+        return 124, "시간 초과"
+
+
+def judge(wt, base_sha, job, cfg):
+    """워크트리의 변경을 커밋하고 수정이 맞는지 판정한다. (통과 여부, 사유, 근거)"""
+    patterns = job.get("testPaths", ["tests/", "test/", "*_test.*", "*.test.*", "test_*"])
+    ev = {"after": "", "before": ""}
+    git_ok(wt, "add", "-A")
+    rows = []
+    for line in git(wt, "diff", "--cached", "--numstat", base_sha).splitlines():
+        a, d, path = line.split("\t", 2)
+        rows.append((int(a) if a.isdigit() else 0, int(d) if d.isdigit() else 0, path))
+    if not rows:
+        return False, "변경 없음", ev
+    if len(rows) > job.get("maxFiles", 8) or sum(a + d for a, d, _ in rows) > job.get("maxLines", 400):
+        return False, f"변경 범위 초과(파일 {len(rows)}개, 줄 {sum(a + d for a, d, _ in rows)})", ev
+    tests = [r for r in rows if is_test_path(r[2], patterns)]
+    if not tests:
+        return False, "회귀 테스트 없음", ev
+    for a, d, path in tests:
+        if d and git_ok(wt, "cat-file", "-e", f"{base_sha}:{path}")[0]:
+            return False, f"기존 테스트 줄 삭제 또는 변경({path})", ev
+    # 새 파일만 추가하면 그 파일을 지웠을 때 import 오류로 실패해 재현처럼 보인다. 기존 코드 수정이 있어야 한다.
+    if not any(r not in tests and git_ok(wt, "cat-file", "-e", f"{base_sha}:{r[2]}")[0] for r in rows):
+        return False, "기존 코드 변경 없음(새 파일만 추가)", ev
+    ok, out = git_ok(wt, "commit", "-q", "-m", job.get("_title", "night-run fix"))
+    if not ok:
+        return False, f"커밋 실패: {out[-200:]}", ev
+    rc, ev["after"] = run_test(wt, job, cfg)
+    if rc != 0:
+        return False, f"고친 뒤에도 테스트 실패(종료 코드 {rc})", ev
+    # 수정 뒤 실행이 남긴 캐시(바이트코드, 빌드 산출물)를 피하려고 새 워크트리에서 확인한다.
+    before = wt.rstrip("/") + "-before"
+    shutil.rmtree(before, ignore_errors=True)
+    ok, out = git_ok(wt, "worktree", "add", "-q", "--detach", before, "HEAD")
+    if not ok:
+        return False, f"확인용 워크트리 생성 실패: {out[-200:]}", ev
+    try:
+        test_paths = {r[2] for r in tests}
+        for _, _, path in rows:
+            if path in test_paths:
+                continue
+            if git_ok(before, "cat-file", "-e", f"{base_sha}:{path}")[0]:
+                git_ok(before, "checkout", base_sha, "--", path)
+            else:
+                try:
+                    os.remove(os.path.join(before, path))
+                except OSError:
+                    pass
+        rc_before, ev["before"] = run_test(before, job, cfg)
+    finally:
+        git_ok(wt, "worktree", "remove", "--force", before)
+    if rc_before == 0:
+        return False, "고치기 전 코드에서도 새 테스트가 통과함(재현 안 됨)", ev
+    return True, "판정 통과", ev
+
+
+def safe_branch(name, cfg):
+    return name.startswith(FIX_PREFIX) and not re.match(cfg.get("protectedBranches", DEFAULT_PROTECTED), name)
+
+
+def deliver(repo, branch, job, cfg, title, body):
+    """판정을 통과한 브랜치를 전달한다. (결과 문장, PR 주소)"""
+    mode = job.get("deliver", "report")
+    if mode == "report":
+        return f"로컬 브랜치 {branch}", ""
+    if not safe_branch(branch, cfg):
+        return f"전달 거부: 보호 브랜치 규칙에 걸리는 이름({branch})", ""
+    remote = remote_of(repo, job["base"])
+    if not remote:
+        return f"전달 거부: {job['base']} 에 원격이 없음", ""
+    ok, out = git_ok(repo, "push", "--quiet", remote, f"refs/heads/{branch}:refs/heads/{branch}")
+    if not ok:
+        return f"푸시 실패: {out[-200:]}", ""
+    if mode != "pr":
+        return f"원격 브랜치 {remote}/{branch}", ""
+    base_branch = job["base"].split("/", 1)[1]
+    r = subprocess.run(["gh", "pr", "create", "--base", base_branch, "--head", branch, "--title", title, "--body", body],
+                       cwd=repo, capture_output=True, text=True)
+    if r.returncode != 0:
+        return f"원격 브랜치 {remote}/{branch}, PR 생성 실패: {(r.stdout + r.stderr).strip()[-200:]}", ""
+    url = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
+    subprocess.run([sys.executable, os.path.join(ROOT, "bin", "office"), "approval-request", "--repo", repo, "--pr", url,
+                    "--title", title, "--note", "야간 수정"], capture_output=True, text=True)
+    return f"PR {url}", url
+
+
+def run_fix(job, src, todo, cfg, day, now):
+    """결함을 limit 건까지 고친다. (보고서 본문, 시도한 키, Codex 사용량 목록)"""
+    repo = expand(job["repo"])
+    base_sha = git(repo, "rev-parse", job["base"])
+    wt_root = expand(cfg.get("worktreeDir", os.path.join(cfg["reportDir"], "worktrees")))
+    stamp = dt.datetime.fromtimestamp(now).strftime("%Y%m%d")
+    out, tried, usages = [f"# {job['name']} {dt.date.today().isoformat()}", "", f"원본 보고서: {src}", ""], [], []
+    for n, (title, block) in enumerate(todo[: job.get("limit", 1)], 1):
+        tried.append(f"{src}#{title}")
+        branch = f"{FIX_PREFIX}{job['name']}-{stamp}-{n}"
+        while git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
+            branch += "x"
+        wt = os.path.join(wt_root, f"{job['name']}-{stamp}-{n}")
+        shutil.rmtree(wt, ignore_errors=True)
+        os.makedirs(wt_root, exist_ok=True)
+        ok, msg = git_ok(repo, "worktree", "add", "-q", "-b", branch, wt, base_sha)
+        out += [f"## {title}", ""]
+        if not ok:
+            out += [f"- 결과: 워크트리 생성 실패. {msg[-200:]}", ""]
+            continue
+        report = os.path.join(day, f"{job['name']}-{n}.json")
+        schema = os.path.join(day, f"{job['name']}-schema.json")
+        with open(schema, "w") as f:
+            json.dump(FIX_SCHEMA, f)
+        prompt = FIX.format(test=job["test"], test_paths=", ".join(job.get("testPaths", ["tests/"])), source=src, defect=block)
+        ran, usage, err = run_codex(job, prompt, report, cfg, cwd=wt, sandbox="workspace-write", schema=schema)
+        usages.append(usage)
+        said = load_json(report, {}) if ran else {}
+        job = {**job, "_title": f"야간 수정: {title}"[:72]}
+        passed, reason, ev = judge(wt, base_sha, job, cfg)
+        with open(os.path.join(day, f"{job['name']}-{n}.diff"), "w", encoding="utf-8") as f:
+            f.write(git(wt, "diff", base_sha, "HEAD") or git(wt, "diff", "--cached", base_sha))
+        result, url = reason, ""
+        if passed:
+            body = f"night-run 이 {src} 의 결함을 고친 수정입니다.\n\n{block}\n\n판정: 설정 테스트 `{job['test']}` 가 수정 뒤 통과, 수정 코드만 되돌리면 실패."
+            result, url = deliver(repo, branch, job, cfg, job["_title"], body)
+        git_ok(repo, "worktree", "remove", "--force", wt)
+        if not passed:
+            git_ok(repo, "branch", "-D", branch)
+        out += [f"- 결과: {result}",
+                f"- Codex 보고: {said.get('summary', '없음')}, 막힌 점: {said.get('blockers', '없음')}" if ran else f"- Codex 실행 실패: {' '.join(err.split())[-200:]}",
+                f"- 변경 내용: {os.path.join(day, job['name'] + f'-{n}.diff')}", ""]
+        for label, key in (("수정 뒤 테스트 출력", "after"), ("수정 코드만 되돌린 테스트 출력", "before")):
+            if ev[key]:
+                out += [f"{label}", "", "```", ev[key].strip(), "```", ""]
+    return "\n".join(out) + "\n", tried, usages
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true")
@@ -213,6 +496,11 @@ def main():
     stop_at = cfg.get("quotaStopPercent", 70)
     lines, ran = [], 0
 
+    def save():
+        os.makedirs(out, exist_ok=True)
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=1)
+
     for job in cfg["jobs"]:
         if a.only and job["name"] != a.only:
             continue
@@ -223,23 +511,52 @@ def main():
         if ran >= cfg.get("maxJobsPerNight", 6):
             lines.append("- 중단: 하루 작업 수 상한")
             break
-        ok_due, info = due(job, state, time.time())
-        if not ok_due and not a.only:
+        if job["kind"] in ("review", "reverify", "fix") and job.get("fetch", True):
+            ok, msg = fetch(expand(job["repo"]), job["base"])
+            if not ok:
+                lines.append(f"- {job['name']}: 원격 갱신 실패. {' '.join(msg.split())[-200:]}")
+        now = time.time()
+        ok_due, info = due(job, state, now)
+        if not ok_due and (not a.only or job["kind"] != "scout"):
             lines.append(f"- {job['name']}: 건너뜀({info})")
             continue
-        if job["kind"] == "review":
-            if not ok_due:
-                lines.append(f"- {job['name']}: 건너뜀({info})")
+        if job["kind"] == "fix":
+            src, todo = info
+            if a.dry_run:
+                lines.append(f"- {job['name']}: 실행 예정(결함 {min(len(todo), job.get('limit', 1))}건 수정 시도)")
                 continue
+            os.makedirs(day, exist_ok=True)
+            body, tried, usages = run_fix(job, src, todo, cfg, day, now)
+            ran += max(1, len(usages))
+            report = os.path.join(day, job["name"] + ".md")
+            with open(report, "w", encoding="utf-8") as f:
+                f.write(body)
+            st = state.get(job["name"], {})
+            state[job["name"]] = {"ran_at": time.time(), "tried": (st.get("tried", []) + tried)[-200:]}
+            save()
+            results = [l[len("- 결과: "):] for l in body.splitlines() if l.startswith("- 결과: ")]
+            lines.append(f"- {job['name']}: {len(tried)}건 시도. " + "; ".join(results) + f", {report}")
+            continue
+        if job["kind"] == "review":
             old, new, count = info
             prompt = REVIEW.format(old=old[:10], new=new[:10], base=job["base"], count=count, limit=job.get("limit", 8))
             label = f"커밋 {count}개"
+        elif job["kind"] == "reverify":
+            listed = "\n".join(f"- {name}: {git(expand(job['repo']), 'merge-base', job['base'], sha)[:10]}..{sha[:10]}" for name, sha in info)
+            prompt = REVERIFY.format(hours=job.get("sinceHours", 24), base=job["base"], branches=listed, limit=job.get("limit", 8))
+            label = f"브랜치 {len(info)}개"
         else:
             known = known_titles(cand_path)
             template = SCOUT
             if job.get("promptFile"):
-                with open(os.path.join(ROOT, job["promptFile"]), encoding="utf-8") as f:
-                    template = f.read()
+                # 상대 경로는 설정 파일이 있는 폴더 기준이다. 예약 실행은 다른 체크아웃의 설정을 가리킬 수 있다.
+                prompt_path = os.path.join(os.path.dirname(os.path.abspath(a.config)), os.path.expanduser(job["promptFile"]))
+                try:
+                    with open(prompt_path, encoding="utf-8") as f:
+                        template = f.read()
+                except OSError as e:
+                    lines.append(f"- {job['name']}: 실패. 프롬프트 파일을 읽지 못했습니다({prompt_path}, {e.strerror})")
+                    continue
             prompt = template.format(limit=job.get("limit", 5), known="\n".join(f"- {t}" for t in known) or "- 없음")
             label = "일감 찾기"
         if a.dry_run:
@@ -255,15 +572,16 @@ def main():
             continue
         entry = {"ran_at": time.time()}
         if job["kind"] == "review":
-            entry["sha"] = new
+            entry.update(sha=new, report=report)
+        elif job["kind"] == "reverify":
+            entry["tips"] = (state.get(job["name"], {}).get("tips", []) + [sha for _, sha in info])[-200:]
         else:
             with open(report, encoding="utf-8") as f:
                 body = f.read()
             with open(cand_path, "a", encoding="utf-8") as f:
                 f.write(f"\n## {dt.date.today().isoformat()} {job['name']}\n\n{body.strip()}\n")
         state[job["name"]] = entry
-        with open(state_path, "w", encoding="utf-8") as f:
-            json.dump(state, f, indent=1)
+        save()
         fresh = (usage.get("input_tokens") or 0) - (usage.get("cached_input_tokens") or 0)
         lines.append(f"- {job['name']}: 완료({label}), 새 입력 {fresh:,} 출력 {usage.get('output_tokens') or 0:,} 토큰, {report}")
 
@@ -271,6 +589,7 @@ def main():
     head = f"주간 한도 {q['used']:.0f}% 사용" if q else "주간 한도 확인 불가"
     text = f"# 야간 실행 {dt.date.today().isoformat()}\n\n{head}\n\n" + "\n".join(lines) + "\n"
     if not a.dry_run and ran:
+        os.makedirs(day, exist_ok=True)
         with open(os.path.join(day, "summary.md"), "w", encoding="utf-8") as f:
             f.write(text)
     print(text)
