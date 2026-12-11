@@ -36,6 +36,8 @@ Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방
 
 훅은 `~/.claude/settings.json` 에 `hooks/office_event.py` 를 SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, SubagentStop, Stop, Notification 여덟 이벤트에 등록한다.
 
+이벤트 로그가 5 MiB 를 넘으면 훅이 `events.jsonl.1` 로 이관하고 새 로그를 시작한다. 이전 `events.jsonl.1` 은 덮어쓴다. 기준 크기는 `OFFICE_EVENTS_MAX_BYTES` 로 변경한다. 서버는 로그 끝부분만 최대 1000줄 읽는다.
+
 ## 캐릭터와 규칙 변경
 
 `office.config.json` 만 고치고 페이지를 새로고침한다.
