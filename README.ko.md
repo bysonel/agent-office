@@ -14,6 +14,7 @@ Claude Code 훅 ──▶ ~/.claude/office/events.jsonl ──▶ node 서버(SS
 - `server/index.js`: 로그를 tail 해서 `/events` 로 흘리고 `web/` 을 서빙한다. 외부 의존성이 없다.
 - `web/js/director.js`: 설정의 규칙으로 이벤트를 캐릭터 상태로 변환한다. 브라우저와 테스트가 같이 쓴다.
 - `web/js/sprites.js`: 캐릭터는 MetroCity 스프라이트 시트로, 타일은 코드로 그린다.
+- `server/furniture.js`, `web/js/furniture.js`: `assets/furniture/` 의 pixel-agents 형식 가구를 읽어 `office.config.json` 에 지정한 위치에 그린다.
 - `web/js/rooms.js`: 세션마다 방 하나. 세션이 끝나거나 오래 조용하면 방을 닫는다.
 - `office.config.json`: 캐릭터 이름, 색, 자리와 이벤트별 반응 규칙.
 - `server/usage.js`, `web/js/meter.js`: 세션 기록 파일(`~/.claude/projects/*/<세션>.jsonl`)의 usage 로 방마다 현재 컨텍스트와 누적 출력을 보여준다. 80% 를 넘으면 비우기 배지.
@@ -45,6 +46,24 @@ Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방
 - `characters`: 이름, 옷 색, 머리 색, 책상 타일 좌표. 캐릭터는 책상 위 칸에 앉고 방문자는 그 오른쪽 두 칸에 선다.
 - `rules`: 위에서부터 조건이 모두 맞는 첫 규칙만 적용된다. `walk` 는 그 사람이 있는 곳으로 걸어가고, `then` 은 도착 뒤 상태, `back` 은 보고 뒤 자기 자리로 돌아온다.
 - `display`: 유휴 전환 시간, 보드와 이벤트 줄 수, 프레임 수, 방 상한과 방을 닫는 시간.
+
+## 가구
+
+[pixel-agents](https://github.com/pixel-agents-hq/pixel-agents) 형식의 가구를 사무실에 배치할 수 있다. 가구 폴더를 `manifest.json`, PNG 파일과 함께 `assets/furniture/` 에 복사한다. 이 폴더는 `.gitignore` 에 있어 에셋 팩이 실수로 커밋되지 않는다. `office.config.json` 의 `furniture` 에 배치를 추가하고 페이지를 새로고침한다.
+
+```json
+"furniture": [
+  { "id": "SOFA", "x": 22, "y": 15 },
+  { "id": "PC", "x": 31, "y": 12, "state": "off" },
+  { "id": "CUSHIONED_CHAIR", "x": 10, "y": 9, "orientation": "side", "mirror": true }
+]
+```
+
+- `id`: 매니페스트 id 또는 그 안의 asset id. 그룹이면 `orientation`(기본값 `front`)과 `state`(`on`, `off` 등)로 멤버를 선택한다.
+- `x`, `y`: 36 x 18 타일 지도에서 가구의 왼쪽 위 타일. 가구가 차지하는 칸은 캐릭터가 지나가지 못한다. 위쪽 `backgroundTiles` 줄은 지나갈 수 있다.
+- `mirror`: 매니페스트에 `mirrorSide` 가 있는 측면 그림을 좌우로 뒤집는다.
+- 애니메이션은 첫 프레임만 그린다.
+- 없는 가구를 지정하거나 지도를 벗어난 배치는 건너뛰고 브라우저 콘솔에 경고를 남긴다. 읽은 가구와 건너뛴 폴더는 `/api/furniture` 에서 확인한다.
 
 ## PM 운영
 

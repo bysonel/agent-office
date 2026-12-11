@@ -12,3 +12,6 @@ app/build/
 
 night.config.json
 night/
+
+# Furniture packs, often third-party art. Kept out of the public repo.
+assets/furniture/

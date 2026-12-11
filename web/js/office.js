@@ -3,6 +3,7 @@ import { createRooms, dispatch, sweep } from './rooms.js';
 import { bakeCharacter, bakeCharacterFromSheet, bakeTiles, THEMES } from './sprites.js';
 import { updateMeters } from './meter.js';
 import { isDemoMode } from './view-mode.js';
+import { furnitureDrawable, loadPlacedFurniture } from './furniture.js';
 
 const params = new URLSearchParams(location.search);
 const demo = isDemoMode(params);
@@ -63,6 +64,9 @@ block(ceoCfg.desk[0], ceoCfg.desk[1]); block(ceoCfg.desk[0] + 1, ceoCfg.desk[1])
 block(35, 2); block(35, 3); // 책장
 for (let x = 28; x <= 30; x++) for (let y = 12; y <= 13; y++) block(x, y); // 회의 테이블
 for (const o of DEPT_ORIGINS) for (const [, cfg] of nonFixedChars) { const [dx, dy] = cfg.desk; block(o.x + dx, o.y + dy); block(o.x + dx + 1, o.y + dy); }
+// office.config.json 의 furniture 에 배치한 pixel-agents 형식 가구. 발밑 칸은 막는다.
+const furniture = await loadPlacedFurniture(config.furniture, COLS, ROWS);
+for (const item of furniture) for (const [x, y] of item.blocks) block(x, y);
 
 // 4방향 BFS. 시작과 목적지가 같으면 그 자리 한 점만 돌려줘 arrived 가 바로 불리게 한다.
 function bfsPath(from, to) {
@@ -328,6 +332,7 @@ function draw(now) {
     }
   }
   drawables.push(...deskDrawable({ x: ceoCfg.desk[0], y: ceoCfg.desk[1] }, false));
+  for (const item of furniture) drawables.push(furnitureDrawable(ctx, item, TILE));
   for (const d of depts) {
     if (!d.room) continue;
     for (const c of d.chars) drawables.push(...charDrawable(c, d.room.state.chars[c.id], now));

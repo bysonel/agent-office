@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { getUsage } from './usage.js';
 import { approvals } from './approvals.js';
+import { loadFurniture } from './furniture.js';
 import { lastLines as tailLines } from './tail.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -110,6 +111,11 @@ function route(req, res) {
     const sessions = (url.searchParams.get('sessions') || '').split(',').map(s => s.trim()).filter(Boolean);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(getUsage(sessions)));
+    return;
+  }
+  if (url.pathname === '/api/furniture') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(loadFurniture(path.join(ASSETS, 'furniture'))));
     return;
   }
   if (url.pathname === '/api/events') {
