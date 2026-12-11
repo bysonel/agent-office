@@ -48,7 +48,46 @@ function lastLines(n) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 
-http.createServer((req, res) => {
+const HOST = process.env.OFFICE_HOST || '127.0.0.1';
+// Only names that point back at this machine, plus OFFICE_HOST if it was changed.
+// Checking the Host header stops a page on another site from reaching the
+// server through a DNS name that resolves to 127.0.0.1.
+const ALLOWED_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', HOST.includes(':') ? `[${HOST}]` : HOST]);
+
+function hostName(value) {
+  try { return new URL(`http://${value}`).hostname; } catch { return null; }
+}
+function originHost(value) {
+  try { return new URL(value).hostname; } catch { return null; }
+}
+// Serves file under dir, or answers 404 when the path leaves dir.
+function serveFile(res, dir, relative) {
+  const file = path.join(dir, relative);
+  if (!file.startsWith(dir + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+function refuse(res, code, message) {
+  res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(message);
+}
+
+const server = http.createServer((req, res) => {
+  try { route(req, res); } catch (error) {
+    // A malformed escape such as /% must not take the server down.
+    if (res.headersSent) res.destroy();
+    else refuse(res, error instanceof URIError ? 400 : 500, error instanceof URIError ? 'bad request' : 'internal error');
+  }
+});
+
+function route(req, res) {
+  if (!ALLOWED_HOSTS.has(hostName(req.headers.host))) return refuse(res, 403, 'forbidden host');
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    // Browsers send a cross-site form or text/plain POST without asking first,
+    // so a change is accepted only as JSON and only from this server's page.
+    if (req.headers.origin !== undefined && !ALLOWED_HOSTS.has(originHost(req.headers.origin))) return refuse(res, 403, 'forbidden origin');
+    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return refuse(res, 415, 'JSON required');
+  }
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -77,16 +116,8 @@ http.createServer((req, res) => {
     res.end('[' + lastLines(Number(url.searchParams.get('n') || 200)).join(',') + ']');
     return;
   }
-  if (url.pathname.startsWith('/assets/')) {
-    const afile = path.join(ASSETS, decodeURIComponent(url.pathname.slice('/assets/'.length)));
-    if (!afile.startsWith(ASSETS) || !fs.existsSync(afile) || fs.statSync(afile).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(afile)] || 'application/octet-stream' });
-    fs.createReadStream(afile).pipe(res);
-    return;
-  }
+  if (url.pathname.startsWith('/assets/')) return serveFile(res, ASSETS, decodeURIComponent(url.pathname.slice('/assets/'.length)));
   const pathname = decodeURIComponent(url.pathname);
-  let file = path.join(WEB, pathname === '/' ? 'index.html' : pathname);
-  if (!file.startsWith(WEB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log(`agent-office http://localhost:${PORT}  log=${LOG}`));
+  serveFile(res, WEB, pathname === '/' ? 'index.html' : pathname);
+}
+server.listen(PORT, HOST, () => console.log(`agent-office http://${HOST}:${server.address().port}  log=${LOG}`));

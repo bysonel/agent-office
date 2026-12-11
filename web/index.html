@@ -45,6 +45,8 @@
   .approval-card p { font-size:12px; margin:6px 0; white-space:pre-wrap }
   .approval-card button { cursor:pointer; margin:4px 6px 0 0; padding:4px 12px; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink) }
   .approval-card button:disabled { opacity:.45; cursor:default }
+  .approval-card .note-input { display:block; box-sizing:border-box; width:100%; margin:6px 0 0; padding:4px 6px; font-family:inherit; font-size:12px; line-height:1.4; resize:vertical; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink) }
+  .approval-card .decision-note::before { content:'메모: '; opacity:.7 }
   .gate { display:inline-block; font-size:11px; border-radius:4px; padding:1px 6px; background:#454851; color:#ccc }
   .gate.passed { background:#294b35; color:var(--ok) }
   .gate.failed { background:#542e2e; color:#ff9595 }
