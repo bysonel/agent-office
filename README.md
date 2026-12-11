@@ -82,8 +82,10 @@ Edit `office.config.json` and reload the page.
 The approval inbox puts pull requests in front of the CEO.
 
 ```sh
-bin/office approval-request --repo <repo> --pr <PR URL> --title "<title>" --note "<what was checked>"
+bin/office approval-request --repo <repo> --pr <PR URL> --title "<title>" --note "<what was checked>" [--session <id>]
 ```
+
+The request belongs to the session given with `--session`. Without it, the request belongs to the Claude Code session it runs in (`CLAUDE_CODE_SESSION_ID`), and outside Claude Code to the session that stopped last.
 
 The request shows up as a card. Approve runs `gh pr merge <URL> --merge` in that repo, and reject records a reason. Both become office events, so the CEO and PM react on screen.
 

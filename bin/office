@@ -15,12 +15,15 @@ def main():
     request.add_argument("--pr", required=True)
     request.add_argument("--title", required=True)
     request.add_argument("--note", default="")
+    request.add_argument("--session", help="session id the request belongs to, by default the Claude Code session it runs in")
     args = parser.parse_args()
     directory = Path.home() / ".claude" / "office"
     directory.mkdir(parents=True, exist_ok=True)
-    session = ""
+    # Hook events carry the first eight characters of a session id.
+    session = (args.session or os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
     events = directory / "events.jsonl"
-    if events.exists():
+    # Outside Claude Code the best guess is the session that stopped last.
+    if not session and events.exists():
         for line in events.read_text().splitlines():
             try:
                 event = json.loads(line)

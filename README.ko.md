@@ -107,8 +107,10 @@ launchd 는 로그인 셸의 PATH 를 사용하지 않는다. `night-run-schedul
 ## 결재
 
 ```sh
-bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>"
+bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>" [--session <id>]
 ```
+
+결재 요청은 `--session` 으로 지정한 세션의 방에 표시된다. 지정하지 않으면 명령을 실행한 Claude Code 세션(`CLAUDE_CODE_SESSION_ID`)을 사용하고, Claude Code 밖에서는 마지막으로 멈춘 세션을 사용한다.
 
 결재함 카드의 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려는 사유를 남긴다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
 
