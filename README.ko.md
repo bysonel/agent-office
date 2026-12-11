@@ -30,6 +30,8 @@ open http://localhost:8765/?demo=2   # 방 두 개
 
 데모는 예제 이벤트만 재생합니다. 실제 훅 이벤트, 결재 요청, 세션 사용량을 불러오지 않습니다.
 
+결재 카드를 승인하면 PR 이 머지되므로 서버는 127.0.0.1 에서만 대기한다. 요청 주소가 localhost, 127.0.0.1, [::1], `OFFICE_HOST` 가 아니면 거부하고, 결재는 같은 페이지에서 보낸 JSON 요청만 받는다. 다른 장비에서 열려면 `OFFICE_HOST` 에 이 맥의 주소를 지정하고 그 주소로 접속한다.
+
 Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방 이름은 세션의 작업 디렉터리 이름이다.
 
 훅은 `~/.claude/settings.json` 에 `hooks/office_event.py` 를 SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, SubagentStop, Stop, Notification 여덟 이벤트에 등록한다.
@@ -109,10 +111,12 @@ launchd 는 로그인 셸의 PATH 를 사용하지 않는다. `night-run-schedul
 ## 결재
 
 ```sh
-bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>"
+bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>" [--session <id>]
 ```
 
-결재함 카드의 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려는 사유를 남긴다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
+결재 요청은 `--session` 으로 지정한 세션의 방에 표시된다. 지정하지 않으면 명령을 실행한 Claude Code 세션(`CLAUDE_CODE_SESSION_ID`)을 사용하고, Claude Code 밖에서는 마지막으로 멈춘 세션을 사용한다.
+
+결재함 카드에는 결재 메모 입력란이 있다. 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려 버튼은 반려를 기록한다. 입력한 메모는 결정과 함께 저장되어 카드에 표시된다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
 
 ## 화면 비용
 

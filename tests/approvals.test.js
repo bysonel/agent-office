@@ -14,7 +14,9 @@ async function fixture(t, run = async () => ({})) {
   fs.writeFileSync(path.join(dir, 'events.jsonl'), '{"event":"Stop","session":"last-stop"}\n{"event":"Other","session":"other"}\n');
   const file = path.join(dir, 'approvals.jsonl');
   const events = path.join(dir, 'events.jsonl');
-  const request = (title = '시험') => execFileSync(path.resolve('bin/office'), ['approval-request', '--repo', home, '--pr', 'https://example.com/pr/1', '--title', title, '--note', '검토'], { env: { ...process.env, HOME: home }, encoding: 'utf8' }).trim();
+  // Tests may run inside a Claude Code session, whose id must not leak in.
+  const { CLAUDE_CODE_SESSION_ID: _, ...baseEnv } = process.env;
+  const request = (title = '시험', { args = [], env = {} } = {}) => execFileSync(path.resolve('bin/office'), ['approval-request', '--repo', home, '--pr', 'https://example.com/pr/1', '--title', title, '--note', '검토', ...args], { env: { ...baseEnv, HOME: home, ...env }, encoding: 'utf8' }).trim();
   const handlers = createApprovals({ file, events, run });
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const call = async (route = '/', body = {}) => {
@@ -120,4 +122,17 @@ test('only one approval runs; duplicate and competing approvals return 409', asy
   assert.equal((await result).body.status, 'merged');
   assert.equal((await f.call(`/${second}/reject`, { note: 1 })).code, 400);
   assert.equal((await f.call(`/${second}/reject`)).code, 200);
+});
+
+test('the session comes from --session, then Claude Code, then the last Stop event', async t => {
+  const f = await fixture(t);
+  const given = f.request('지정', { args: ['--session', '0123456789abcdef'], env: { CLAUDE_CODE_SESSION_ID: 'fedcba98-7654' } });
+  const fromClaude = f.request('환경', { env: { CLAUDE_CODE_SESSION_ID: 'fedcba98-7654' } });
+  const guessed = f.request('추정', { env: { CLAUDE_CODE_SESSION_ID: '' } });
+  const { body: records } = await f.call();
+  const session = id => records.find(record => record.id === id).session;
+  // Hook events carry the first eight characters, so the request does too.
+  assert.equal(session(given), '01234567');
+  assert.equal(session(fromClaude), 'fedcba98');
+  assert.equal(session(guessed), 'last-stop');
 });
