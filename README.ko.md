@@ -112,7 +112,7 @@ launchd 는 로그인 셸의 PATH 를 사용하지 않는다. `night-run-schedul
 bin/office approval-request --repo <레포> --pr <PR URL> --title "<제목>" --note "<확인 결과>"
 ```
 
-결재함 카드의 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려는 사유를 남긴다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
+결재함 카드에는 결재 메모 입력란이 있다. 승인 버튼은 그 레포에서 `gh pr merge <URL> --merge` 를 실행하고, 반려 버튼은 반려를 기록한다. 입력한 메모는 결정과 함께 저장되어 카드에 표시된다. 둘 다 사무실 이벤트로 흘러 대표와 PM 캐릭터가 반응한다. 상한 컨텍스트는 1,000,000 이고 200k 모델이면 `OFFICE_CONTEXT_LIMIT` 환경변수로 낮춘다.
 
 ## 화면 비용
 

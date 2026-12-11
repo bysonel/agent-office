@@ -88,7 +88,7 @@ The approval inbox puts pull requests in front of the CEO.
 bin/office approval-request --repo <repo> --pr <PR URL> --title "<title>" --note "<what was checked>"
 ```
 
-The request shows up as a card. Approve runs `gh pr merge <URL> --merge` in that repo, and reject records a reason. Both become office events, so the CEO and PM react on screen.
+The request shows up as a card with a box for an optional note. Approve runs `gh pr merge <URL> --merge` in that repo, and reject records the decision. Either way the note is saved with the decision and shown on the card. Both become office events, so the CEO and PM react on screen.
 
 ## Codex as the senior engineer
 
