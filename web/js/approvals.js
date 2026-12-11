@@ -15,7 +15,7 @@ function element(tag, text, className) {
 
 async function refresh() {
   // Redrawing the cards would take the text box away from someone typing.
-  if (loading || container.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+  if (loading || document.activeElement?.tagName === 'TEXTAREA' && container.contains(document.activeElement)) return;
   loading = true;
   try {
     const response = await fetch('/api/approvals');
