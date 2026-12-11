@@ -30,6 +30,8 @@ open http://localhost:8765/?demo=2   # 방 두 개
 
 데모는 예제 이벤트만 재생합니다. 실제 훅 이벤트, 결재 요청, 세션 사용량을 불러오지 않습니다.
 
+결재 카드를 승인하면 PR 이 머지되므로 서버는 127.0.0.1 에서만 대기한다. 요청 주소가 localhost, 127.0.0.1, [::1], `OFFICE_HOST` 가 아니면 거부하고, 결재는 같은 페이지에서 보낸 JSON 요청만 받는다. 다른 장비에서 열려면 `OFFICE_HOST` 에 이 맥의 주소를 지정하고 그 주소로 접속한다.
+
 Claude Code 세션이 여러 개면 세션마다 방이 하나씩 생긴다. 방 이름은 세션의 작업 디렉터리 이름이다.
 
 훅은 `~/.claude/settings.json` 에 `hooks/office_event.py` 를 SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, SubagentStop, Stop, Notification 여덟 이벤트에 등록한다.

@@ -43,6 +43,8 @@ Then run `npm start` and open http://localhost:8765. Each Claude Code session ge
 
 The hook always exits 0, so a broken office never blocks a session.
 
+The server listens on 127.0.0.1 only, because approving a card merges a pull request. It answers only requests addressed to localhost, 127.0.0.1, [::1], or `OFFICE_HOST`, and it accepts an approval only as JSON from its own page. To open the office from another machine, set `OFFICE_HOST` to an address of this machine and open the page at that address.
+
 ## How it works
 
 ```
@@ -65,6 +67,7 @@ Environment variables:
 
 ```
 PORT                  server port, default 8765
+OFFICE_HOST           address the server listens on, default 127.0.0.1
 OFFICE_EVENTS         event log path, default ~/.claude/office/events.jsonl
 OFFICE_CONTEXT_LIMIT  context size for the meter, default 1000000
 ```
