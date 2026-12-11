@@ -41,7 +41,9 @@ Add `hooks/office_event.py` to `~/.claude/settings.json` for eight events. Repla
 
 Then run `npm start` and open http://localhost:8765. Each Claude Code session gets its own room, named after the session's working directory. A room closes when its session ends or stays quiet for 30 minutes, and up to four rooms are open at once.
 
-The hook always exits 0, so a broken office never blocks a session.
+The hook always exits 0, so a broken office never blocks a session. When the event log passes 5 MiB, the hook moves it to `events.jsonl.1`, replacing the previous one, and starts a new log. The server reads only the end of the log, at most 1000 lines.
+
+The server listens on 127.0.0.1 only, because approving a card merges a pull request. It answers only requests addressed to localhost, 127.0.0.1, [::1], or `OFFICE_HOST`, and it accepts an approval only as JSON from its own page. To open the office from another machine, set `OFFICE_HOST` to an address of this machine and open the page at that address.
 
 ## How it works
 
@@ -66,9 +68,11 @@ The meter in each room shows the current context and the output so far. Past 80%
 Environment variables:
 
 ```
-PORT                  server port, default 8765
-OFFICE_EVENTS         event log path, default ~/.claude/office/events.jsonl
-OFFICE_CONTEXT_LIMIT  context size for the meter, default 1000000
+PORT                     server port, default 8765
+OFFICE_HOST              address the server listens on, default 127.0.0.1
+OFFICE_EVENTS            event log path, default ~/.claude/office/events.jsonl
+OFFICE_EVENTS_MAX_BYTES  size at which the hook moves the log to <log>.1, default 5242880
+OFFICE_CONTEXT_LIMIT     context size for the meter, default 1000000
 ```
 
 ## Change the characters and rules
@@ -102,10 +106,12 @@ Furniture in the [pixel-agents](https://github.com/pixel-agents-hq/pixel-agents)
 The approval inbox puts pull requests in front of the CEO.
 
 ```sh
-bin/office approval-request --repo <repo> --pr <PR URL> --title "<title>" --note "<what was checked>"
+bin/office approval-request --repo <repo> --pr <PR URL> --title "<title>" --note "<what was checked>" [--session <id>]
 ```
 
-The request shows up as a card. Approve runs `gh pr merge <URL> --merge` in that repo, and reject records a reason. Both become office events, so the CEO and PM react on screen.
+The request belongs to the session given with `--session`. Without it, the request belongs to the Claude Code session it runs in (`CLAUDE_CODE_SESSION_ID`), and outside Claude Code to the session that stopped last.
+
+The request shows up as a card with a box for an optional note. Approve runs `gh pr merge <URL> --merge` in that repo, and reject records the decision. Either way the note is saved with the decision and shown on the card. Both become office events, so the CEO and PM react on screen.
 
 ## Codex as the senior engineer
 
