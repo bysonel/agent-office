@@ -3,6 +3,8 @@ import { isDemoMode } from './view-mode.js';
 const container = document.getElementById('approvals');
 let loading = false;
 const busy = new Set();
+// Notes typed on pending cards, kept across the periodic refresh.
+const drafts = new Map();
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -12,7 +14,8 @@ function element(tag, text, className) {
 }
 
 async function refresh() {
-  if (loading) return;
+  // Redrawing the cards would take the text box away from someone typing.
+  if (loading || container.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
   loading = true;
   try {
     const response = await fetch('/api/approvals');
@@ -32,7 +35,17 @@ async function refresh() {
       if (record.note) card.append(element('p', record.note));
       const message = element('p', record.status === 'merged' ? '머지됨' : record.error || ({ rejected: '반려됨', approving: '승인 처리 중', pending: '승인 대기', approved: '승인됨', failed: '실패' }[record.status] || record.status));
       card.append(message);
-      if (record.decisionNote) card.append(element('p', record.decisionNote));
+      if (record.decisionNote) card.append(element('p', record.decisionNote, 'decision-note'));
+      let noteBox = null;
+      if (record.status === 'pending') {
+        noteBox = element('textarea', '', 'note-input');
+        noteBox.placeholder = '결재 메모 (선택)';
+        noteBox.maxLength = 1000;
+        noteBox.rows = 2;
+        noteBox.value = drafts.get(record.id) || '';
+        noteBox.addEventListener('input', () => drafts.set(record.id, noteBox.value));
+        card.append(noteBox);
+      }
       for (const [action, label] of [['approve', '승인'], ['reject', '반려']]) {
         const button = element('button', label);
         button.disabled = record.status !== 'pending' || busy.has(record.id);
@@ -41,10 +54,12 @@ async function refresh() {
           for (const item of card.querySelectorAll('button')) item.disabled = true;
           try {
             const response = await fetch(`/api/approvals/${encodeURIComponent(record.id)}/${action}`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: '' }),
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: noteBox ? noteBox.value.trim() : '' }),
             });
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || '결재 처리 실패');
+            drafts.delete(record.id);
+            noteBox?.blur();
             await refresh();
           } catch (error) { message.textContent = error.message; }
           finally {
