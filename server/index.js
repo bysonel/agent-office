@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { getUsage } from './usage.js';
 import { approvals } from './approvals.js';
+import { lastLines as tailLines } from './tail.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(ROOT, '..', 'web');
@@ -41,9 +42,9 @@ function broadcast(line) {
 }
 fs.watchFile(LOG, { interval: 300 }, readNew);
 
+const MAX_LINES = 1000;
 function lastLines(n) {
-  const lines = fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean);
-  return lines.slice(-n);
+  return tailLines(LOG, Math.min(Number.isInteger(n) && n > 0 ? n : 200, MAX_LINES));
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };

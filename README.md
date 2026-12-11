@@ -41,7 +41,7 @@ Add `hooks/office_event.py` to `~/.claude/settings.json` for eight events. Repla
 
 Then run `npm start` and open http://localhost:8765. Each Claude Code session gets its own room, named after the session's working directory. A room closes when its session ends or stays quiet for 30 minutes, and up to four rooms are open at once.
 
-The hook always exits 0, so a broken office never blocks a session.
+The hook always exits 0, so a broken office never blocks a session. When the event log passes 5 MiB, the hook moves it to `events.jsonl.1`, replacing the previous one, and starts a new log. The server reads only the end of the log, at most 1000 lines.
 
 ## How it works
 
@@ -64,9 +64,10 @@ The meter in each room shows the current context and the output so far. Past 80%
 Environment variables:
 
 ```
-PORT                  server port, default 8765
-OFFICE_EVENTS         event log path, default ~/.claude/office/events.jsonl
-OFFICE_CONTEXT_LIMIT  context size for the meter, default 1000000
+PORT                     server port, default 8765
+OFFICE_EVENTS            event log path, default ~/.claude/office/events.jsonl
+OFFICE_EVENTS_MAX_BYTES  size at which the hook moves the log to <log>.1, default 5242880
+OFFICE_CONTEXT_LIMIT     context size for the meter, default 1000000
 ```
 
 ## Change the characters and rules

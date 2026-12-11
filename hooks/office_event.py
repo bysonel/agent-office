@@ -5,6 +5,26 @@ import json, os, sys, time
 
 LOG = os.path.expanduser(os.environ.get("OFFICE_EVENTS", "~/.claude/office/events.jsonl"))
 CUT = 120
+# Past this size the log moves to <log>.1, replacing the previous one, and a new log starts.
+try:
+    MAX_BYTES = int(os.environ.get("OFFICE_EVENTS_MAX_BYTES") or 5 * 1024 * 1024)
+except ValueError:
+    MAX_BYTES = 5 * 1024 * 1024
+
+def rotate_if_large():
+    try:
+        before = os.stat(LOG)
+    except OSError:
+        return
+    if before.st_size < MAX_BYTES:
+        return
+    try:
+        # Another session may have rotated it a moment ago. Only move the file
+        # that was measured, so a fresh log is not moved over the old one.
+        if os.stat(LOG).st_ino == before.st_ino:
+            os.replace(LOG, LOG + ".1")
+    except OSError:
+        pass
 
 def head(s):
     s = " ".join(str(s or "").split())
@@ -54,6 +74,7 @@ def main():
     if ev["event"] in ("Stop", "SubagentStop"):
         ev["detail"] = head(d.get("last_assistant_message"))
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    rotate_if_large()
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps(ev, ensure_ascii=False) + "\n")
 
