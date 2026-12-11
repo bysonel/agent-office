@@ -56,6 +56,8 @@ web/js/director.js      maps events to character states using the rules in the c
 web/js/rooms.js         one room per session, closed when the session ends or goes idle
 web/js/sprites.js       draws characters from the MetroCity sprite sheets and tiles in code
 server/usage.js         reads session transcripts for context size and output tokens
+server/furniture.js     reads pixel-agents furniture manifests under assets/furniture
+web/js/furniture.js     places that furniture where office.config.json says
 office.config.json      characters, colors, desks, and the event rules
 ```
 
@@ -76,6 +78,24 @@ Edit `office.config.json` and reload the page.
 - `characters`: name, outfit and hair colors, desk tile. A character sits on the tile above its desk, and a visitor stands two tiles to the right.
 - `rules`: the first rule whose conditions all match wins. `walk` sends the character to someone, `then` is the state on arrival, and `back` returns it to its desk after reporting.
 - `display`: idle timeout, board and event list lengths, frame rate, theme, and character style. `maxRooms` (default 4) and `roomQuietMin` (default 30) set the room limit and how long a quiet room stays open.
+
+## Furniture
+
+Furniture in the [pixel-agents](https://github.com/pixel-agents-hq/pixel-agents) format can be placed in the office. Copy each item folder, with its `manifest.json` and PNG files, into `assets/furniture/`. That folder is in `.gitignore`, so an asset pack is not committed by accident. Then list the placements in `office.config.json` and reload the page.
+
+```json
+"furniture": [
+  { "id": "SOFA", "x": 22, "y": 15 },
+  { "id": "PC", "x": 31, "y": 12, "state": "off" },
+  { "id": "CUSHIONED_CHAIR", "x": 10, "y": 9, "orientation": "side", "mirror": true }
+]
+```
+
+- `id` is a manifest id or the id of one asset in it. For a group, `orientation` picks the member (default `front`), and `state` picks a state such as `on` or `off`.
+- `x` and `y` are the top-left tile on the 36 by 18 tile map. Characters cannot walk through the footprint, except the top `backgroundTiles` rows.
+- `mirror` flips a side view that the manifest marks with `mirrorSide`.
+- Only the first frame of an animation is drawn.
+- A placement that names unknown furniture or does not fit the map is skipped with a warning in the browser console. `/api/furniture` lists what was read and which folders were skipped.
 
 ## Approvals
 
