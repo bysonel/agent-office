@@ -3,13 +3,15 @@ import fs from 'node:fs';
 const CHUNK = 64 * 1024;
 
 // Returns the last n non-empty lines of a file, reading backwards from the end
-// so a long log is not read whole on every page load.
-export function lastLines(file, n) {
+// so a long log is not read whole on every page load. With end, only the bytes
+// before that position are read.
+export function lastLines(file, n, end) {
   if (n <= 0) return [];
   let fd;
   try { fd = fs.openSync(file, 'r'); } catch { return []; }
   try {
-    let position = fs.fstatSync(fd).size;
+    const size = fs.fstatSync(fd).size;
+    let position = end === undefined ? size : Math.min(end, size);
     let text = '';
     let lines = [];
     while (position > 0) {
