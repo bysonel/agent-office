@@ -21,22 +21,39 @@ fs.mkdirSync(path.dirname(LOG), { recursive: true });
 if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, '');
 
 const clients = new Set();
-let offset = fs.statSync(LOG).size;
-let carry = '';
+// Byte position just after the last complete line read so far. Lines before it
+// have been broadcast; a new client gets its replay from the same position, so
+// no line reaches it twice and a line still being written is never sent cut off.
+let offset = lineEnd(fs.statSync(LOG).size);
 
+function lineEnd(size) {
+  const fd = fs.openSync(LOG, 'r');
+  try {
+    let position = size;
+    while (position > 0) {
+      const length = Math.min(64 * 1024, position);
+      position -= length;
+      const buf = Buffer.alloc(length);
+      fs.readSync(fd, buf, 0, length, position);
+      const newline = buf.lastIndexOf(0x0a);
+      if (newline >= 0) return position + newline + 1;
+    }
+    return 0;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
 function readNew() {
   const size = fs.statSync(LOG).size;
-  if (size < offset) { offset = 0; carry = ''; }
+  if (size < offset) offset = 0;
   if (size === offset) return;
   const buf = Buffer.alloc(size - offset);
   const fd = fs.openSync(LOG, 'r');
-  fs.readSync(fd, buf, 0, buf.length, offset);
-  fs.closeSync(fd);
-  offset = size;
-  const text = carry + buf.toString('utf8');
-  const lines = text.split('\n');
-  carry = lines.pop();
-  for (const line of lines) if (line.trim()) broadcast(line);
+  try { fs.readSync(fd, buf, 0, buf.length, offset); } finally { fs.closeSync(fd); }
+  const end = buf.lastIndexOf(0x0a);
+  if (end < 0) return; // The last line is still being written.
+  offset += end + 1;
+  for (const line of buf.subarray(0, end).toString('utf8').split('\n')) if (line.trim()) broadcast(line);
 }
 function broadcast(line) {
   for (const res of clients) res.write(`data: ${line}\n\n`);
@@ -93,7 +110,10 @@ function route(req, res) {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    for (const l of lastLines(REPLAY)) res.write(`data: ${l}\n\n`);
+    // Send lines the watcher has not read yet to the other clients first, then
+    // replay up to the same position, so the watcher does not send them here again.
+    readNew();
+    for (const l of tailLines(LOG, REPLAY, offset)) res.write(`data: ${l}\n\n`);
     res.write('event: live\ndata: {}\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
